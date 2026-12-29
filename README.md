@@ -41,16 +41,16 @@ The canvas is keyboard-focusable and provides a live status announcement for gam
 
 ```text
 .
-├── .vscode/
-│   └── tasks.json                 VS Code task for serving the nested game
-├── ancient-mechanism-main/
-│   ├── index.html                 Canvas entry point and accessible live region
-│   ├── game.jss                   Game state, rendering, controls, and progression
-│   └── style.css                  Page layout, responsive canvas, and focus styling
-├── index.html                     Separate root-level game copy
-├── game.jss                       Separate root-level game copy
-├── style.css                      Styles for the root-level game copy
-└── README.md
+|-- .vscode/
+|   |-- tasks.json                 VS Code task for serving the nested game
+|-- ancient-mechanism-main/
+|   |-- index.html                 Canvas entry point and accessible live region
+|   |-- game.jss                   Game state, rendering, controls, and progression
+|   |-- style.css                  Page layout, responsive canvas, and focus styling
+|-- index.html                     Separate root-level game copy
+|-- game.jss                       Separate root-level game copy
+|-- style.css                      Styles for the root-level game copy
+|-- README.md
 ```
 
 The repository contains two standalone copies. The VS Code serve task and the run instructions above target `ancient-mechanism-main/`, which is the enhanced playable copy. Its `.jss` file is JavaScript loaded directly by the HTML entry point.
