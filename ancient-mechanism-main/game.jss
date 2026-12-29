@@ -21,6 +21,7 @@ const mechanisms = [
   { id: "II", label: "SET DIAL", type: "dial", x: 773, y: 360, position: 0, target: 2, activated: false },
   { id: "III", label: "RELEASE SEAL", type: "seal", x: 640, y: 505, activated: false }
 ];
+const MECHANISM_POSITION_COUNT = 4;
 let selectedMechanism = 0;
 const BLOCKER_LOCKOUT_DURATION = 1400;
 const PLAYER_RADIUS = 12;
@@ -51,8 +52,17 @@ const BLOCKER_PATROLS = [
 
 const LEVEL_TWO_BUTTON = { x: 760, y: 650, width: 220, height: 45 };
 
+function areGearAndDialRestored() {
+  return mechanisms[0].activated && mechanisms[1].activated;
+}
+
 function canInteractWith(mechanism) {
-  return mechanism.type !== "seal" || (mechanisms[0].activated && mechanisms[1].activated);
+  return mechanism.type !== "seal" || areGearAndDialRestored();
+}
+
+function advanceMechanism(mechanism) {
+  mechanism.position = (mechanism.position + 1) % MECHANISM_POSITION_COUNT;
+  return mechanism.position === mechanism.target;
 }
 
 function getRestorationProgress() {
@@ -65,7 +75,7 @@ function mechanismStatus(mechanism) {
   if (mechanism.type === "seal") {
     return canInteractWith(mechanism) ? "READY TO RELEASE" : "RESTORE GEAR + DIAL FIRST";
   }
-  return `POSITION ${mechanism.position + 1}/4 · TARGET ${mechanism.target + 1}`;
+  return `POSITION ${mechanism.position + 1}/${MECHANISM_POSITION_COUNT} · TARGET ${mechanism.target + 1}`;
 }
 
 function formatTime(seconds) {
@@ -1097,8 +1107,7 @@ function interactWithMechanism(index) {
     return;
   }
 
-  mechanism.position = (mechanism.position + 1) % 4;
-  if (mechanism.position === mechanism.target) {
+  if (advanceMechanism(mechanism)) {
     mechanism.activated = true;
     const nextMechanism = mechanisms.findIndex((item) => !item.activated && canInteractWith(item));
     if (nextMechanism >= 0) selectedMechanism = nextMechanism;
@@ -1111,7 +1120,7 @@ function interactWithMechanism(index) {
       : " East Passage unlocked.";
     announce(`${mechanism.label} aligned at mark ${mechanism.position + 1}. Restoration successful.${unlockedArea} ${completed} complete, ${remaining} remaining.`);
   } else {
-    announce(`${mechanism.label} moved to mark ${mechanism.position + 1} of 4. Align it to mark ${mechanism.target + 1}.`);
+    announce(`${mechanism.label} moved to mark ${mechanism.position + 1} of ${MECHANISM_POSITION_COUNT}. Align it to mark ${mechanism.target + 1}.`);
   }
 }
 
