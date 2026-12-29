@@ -227,7 +227,7 @@ function drawRoom() {
   drawMechanism();
   drawInteractionPoint(507, 360, "I", "TURN GEAR");
   drawInteractionPoint(773, 360, "II", "SET DIAL");
-  drawInteractionPoint(640, 497, "III", "RELEASE SEAL");
+  drawInteractionPoint(640, 505, "III", "RELEASE SEAL");
   drawRoomDetails();
 }
 
@@ -247,26 +247,26 @@ function drawPillar(x, y) {
 
 function drawArch() {
   context.beginPath();
-  context.moveTo(394, 351);
-  context.lineTo(394, 246);
-  context.arc(640, 246, 246, Math.PI, 0);
-  context.lineTo(886, 351);
+  context.moveTo(450, 351);
+  context.lineTo(450, 337);
+  context.arc(640, 337, 190, Math.PI, 0);
+  context.lineTo(830, 351);
   context.strokeStyle = "#8d7950";
   context.lineWidth = 12;
   context.stroke();
   context.beginPath();
-  context.moveTo(411, 348);
-  context.lineTo(411, 247);
-  context.arc(640, 247, 229, Math.PI, 0);
-  context.lineTo(869, 348);
+  context.moveTo(466, 348);
+  context.lineTo(466, 337);
+  context.arc(640, 337, 174, Math.PI, 0);
+  context.lineTo(814, 348);
   context.strokeStyle = "#c5a35f55";
   context.lineWidth = 2;
   context.stroke();
 
   for (let i = 0; i < 11; i += 1) {
     const angle = Math.PI + (i / 10) * Math.PI;
-    const x = 640 + Math.cos(angle) * 242;
-    const y = 247 + Math.sin(angle) * 242;
+    const x = 640 + Math.cos(angle) * 188;
+    const y = 337 + Math.sin(angle) * 188;
     context.save();
     context.translate(x, y);
     context.rotate(angle + Math.PI / 2);
@@ -343,14 +343,14 @@ function drawRoomDetails() {
   context.strokeStyle = "#b89758";
   context.lineWidth = 2;
   context.beginPath();
-  context.arc(640, 532, 47, Math.PI, Math.PI * 2);
+  context.arc(640, 585, 23, Math.PI, Math.PI * 2);
   context.stroke();
   context.beginPath();
-  context.arc(640, 532, 36, Math.PI, Math.PI * 2);
+  context.arc(640, 585, 15, Math.PI, Math.PI * 2);
   context.strokeStyle = "#786746";
   context.stroke();
   for (let i = 0; i < 7; i += 1) {
-    line(606 + i * 11, 531, 606 + i * 11, 539, "#c4a66a", 1);
+    line(624 + i * 5, 584, 624 + i * 5, 590, "#c4a66a", 1);
   }
 }
 
