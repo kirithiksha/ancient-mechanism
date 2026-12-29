@@ -28,6 +28,9 @@ const PLAYER_RADIUS = 12;
 const BLOCKER_RADIUS = 15;
 const PLAYER_BLOCKER_COLLISION_DISTANCE = PLAYER_RADIUS + BLOCKER_RADIUS;
 const PLAYER_SPAWN = { x: 740, y: 520 };
+const PLAYER_MOVEMENT_SPEED = 190;
+const MOVEMENT_STEP_SECONDS = 1 / 60;
+const MAX_FRAME_DELTA_SECONDS = 0.25;
 let currentLevel = 1;
 let timeRemaining = 0;
 let level2StartedAt = 0;
@@ -956,6 +959,10 @@ function resetMechanisms() {
   selectedMechanism = 0;
   blockerLockoutUntil = 0;
   collisionFeedbackUntil = 0;
+  resetPlayerToSpawn();
+}
+
+function resetPlayerToSpawn() {
   movementKeys.clear();
   player.x = PLAYER_SPAWN.x;
   player.y = PLAYER_SPAWN.y;
@@ -985,33 +992,39 @@ function movePlayer(now, deltaSeconds) {
     const length = Math.hypot(dx, dy);
     dx /= length;
     dy /= length;
-    const nextX = player.x + dx * 190 * deltaSeconds;
-    const nextY = player.y + dy * 190 * deltaSeconds;
-    if (isWalkablePosition(nextX, nextY)) {
-      player.x = nextX;
-      player.y = nextY;
-      player.facing = Math.atan2(dy, dx);
-    }
+    player.facing = Math.atan2(dy, dx);
   }
 
-  const blocker = getMovingBlockers(now).find((item) =>
-    Math.hypot(item.x - player.x, item.y - player.y) <= PLAYER_BLOCKER_COLLISION_DISTANCE
-  );
-  if (blocker) {
-    player.x = PLAYER_SPAWN.x;
-    player.y = PLAYER_SPAWN.y;
-    movementKeys.clear();
-    blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
-    collisionFeedbackUntil = blockerLockoutUntil;
-    announce("Collision! A moving blocker hit the explorer. Knocked back; interactions paused for 1.4 seconds. Restored progress is safe.");
-    return;
+  const stepCount = Math.max(1, Math.ceil(deltaSeconds / MOVEMENT_STEP_SECONDS));
+  const stepSeconds = deltaSeconds / stepCount;
+  const frameStart = now - deltaSeconds;
+  for (let step = 1; step <= stepCount; step += 1) {
+    if (dx !== 0 || dy !== 0) {
+      const distance = PLAYER_MOVEMENT_SPEED * stepSeconds;
+      const nextX = player.x + dx * distance;
+      if (isWalkablePosition(nextX, player.y)) player.x = nextX;
+      const nextY = player.y + dy * distance;
+      if (isWalkablePosition(player.x, nextY)) player.y = nextY;
+    }
+
+    const stepTime = frameStart + step * stepSeconds;
+    const blocker = getMovingBlockers(stepTime).find((item) =>
+      Math.hypot(item.x - player.x, item.y - player.y) <= PLAYER_BLOCKER_COLLISION_DISTANCE
+    );
+    if (blocker) {
+      resetPlayerToSpawn();
+      blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
+      collisionFeedbackUntil = blockerLockoutUntil;
+      announce("Collision! A moving blocker hit the explorer. Knocked back; interactions paused for 1.4 seconds. Restored progress is safe.");
+      return;
+    }
   }
 }
 
 function updateLevelTwoFrame(now) {
   animationFrameId = null;
   if (currentLevel !== 2 || level2Complete || level2Expired) return;
-  const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), 0.05);
+  const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), MAX_FRAME_DELTA_SECONDS);
   lastFrameAt = now;
   movePlayer(now, deltaSeconds);
   render();
