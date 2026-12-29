@@ -18,6 +18,7 @@ const colors = {
   restored: "#86d9ad",
   restoredGlow: "#8bd4a3",
   hazard: "#9c4938",
+  hazardPanel: "#542b25ee",
   hazardGlow: "#e36c49",
   hazardEdge: "#efbd75"
 };
@@ -38,6 +39,8 @@ const PLAYER_SPAWN = { x: 740, y: 520 };
 const PLAYER_MOVEMENT_SPEED = 190;
 const MOVEMENT_STEP_SECONDS = 1 / 60;
 const MAX_FRAME_DELTA_SECONDS = 0.25;
+const RESTORATION_FEEDBACK_DURATION = 700;
+const COLLISION_PULSE_DURATION = 420;
 let currentLevel = 1;
 let timeRemaining = LEVEL_TWO_DURATION;
 let level2StartedAt = 0;
@@ -45,8 +48,14 @@ let level2Expired = false;
 let level2Complete = false;
 let blockerLockoutUntil = 0;
 let animationFrameId = null;
+let feedbackAnimationFrameId = null;
+let feedbackAnimationUntil = 0;
 let lastFrameAt = 0;
 let collisionFeedbackUntil = 0;
+let collisionFeedbackStartedAt = 0;
+let restorationFeedbackMechanismIndex = -1;
+let restorationFeedbackStartedAt = 0;
+let restorationFeedbackUntil = 0;
 const movementKeys = new Set();
 const player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, facing: -Math.PI / 2 };
 
@@ -297,6 +306,19 @@ function drawMechanismNode(mechanism, index) {
   context.fillStyle = activated ? colors.restoredGlow : available ? "#e0bc70" : colors.muted;
   context.font = "bold 11px Arial";
   context.fillText(mechanismStatus(mechanism), x, y + 53);
+
+  const now = performance.now();
+  if (activated && index === restorationFeedbackMechanismIndex && now < restorationFeedbackUntil) {
+    const progress = (now - restorationFeedbackStartedAt) / RESTORATION_FEEDBACK_DURATION;
+    context.save();
+    context.globalAlpha = (1 - progress) * 0.7;
+    context.beginPath();
+    context.arc(x, y, 23 + progress * 11, 0, Math.PI * 2);
+    context.strokeStyle = colors.restoredGlow;
+    context.lineWidth = 2;
+    context.stroke();
+    context.restore();
+  }
 }
 
 function drawBlockedPassage(x, y, width, height, label, unlocked) {
@@ -450,6 +472,18 @@ function drawPlayer() {
     context.strokeStyle = colors.hazardEdge;
     context.lineWidth = 2;
     context.stroke();
+
+    const pulseProgress = Math.min(
+      (performance.now() - collisionFeedbackStartedAt) / COLLISION_PULSE_DURATION,
+      1
+    );
+    context.beginPath();
+    context.arc(0, 0, 23 + pulseProgress * 9, 0, Math.PI * 2);
+    context.globalAlpha = (1 - pulseProgress) * 0.8;
+    context.strokeStyle = colors.hazardEdge;
+    context.lineWidth = 2;
+    context.stroke();
+    context.globalAlpha = 1;
   }
   roundedRect(-7, -3, 14, 15, 4, colors.teal, colors.paleGold, 2);
   context.beginPath();
@@ -468,14 +502,44 @@ function drawPlayer() {
 }
 
 function drawCollisionAlert() {
-  if (performance.now() >= collisionFeedbackUntil) return;
+  if (performance.now() >= collisionFeedbackUntil || level2Expired || level2Complete) return;
   const recoverySeconds = Math.max(0, (collisionFeedbackUntil - performance.now()) / 1000);
-  roundedRect(460, 101, 360, 30, 5, "#542b25ee", colors.hazardEdge, 2);
+  roundedRect(460, 101, 360, 30, 5, colors.hazardPanel, colors.hazardEdge, 2);
   context.fillStyle = "#ffe1bf";
   context.font = "bold 11px Arial";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(`WARDEN IMPACT · SPAWN RESET · ${recoverySeconds.toFixed(1)}s RECOVERY`, 640, 116);
+  context.textAlign = "left";
+}
+
+function drawLevelFeedback() {
+  const trainingComplete = currentLevel === 1 && mechanisms.every((mechanism) => mechanism.activated);
+  const message = level2Expired
+    ? "TIME EXPIRED · RETRY LEVEL 2"
+    : level2Complete
+      ? "LEVEL 2 COMPLETE · EXIT OPEN"
+      : trainingComplete
+        ? "TRAINING COMPLETE · CONTINUE WHEN READY"
+        : "";
+  if (!message) return;
+
+  const isTimedOut = level2Expired;
+  roundedRect(
+    460,
+    101,
+    360,
+    30,
+    5,
+    isTimedOut ? colors.hazardPanel : `${colors.teal}ee`,
+    isTimedOut ? colors.hazardEdge : colors.restoredGlow,
+    2
+  );
+  context.fillStyle = colors.text;
+  context.font = "bold 11px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(message, 640, 116);
   context.textAlign = "left";
 }
 
@@ -599,6 +663,7 @@ function drawRoom() {
   drawMovingBlockers();
   drawPlayer();
   drawCollisionAlert();
+  drawLevelFeedback();
 }
 
 function drawPillar(x, y) {
@@ -958,7 +1023,11 @@ function updateAccessibleLabel() {
   const trainingHint = getTrainingHint();
   const stageDescription = currentLevel === 1
     ? "Level 1 training stage with no timer."
-    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision returns the explorer to spawn and pauses interactions for 1.4 seconds without losing restored progress.`;
+    : level2Complete
+      ? "Level 2 complete. The timer is stopped and all pathways are open."
+      : level2Expired
+        ? "Level 2 timed out. 00:00 remaining."
+        : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision returns the explorer to spawn and pauses interactions for 1.4 seconds without losing restored progress.`;
   const lockout = performance.now() < blockerLockoutUntil
     ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
     : "";
@@ -979,7 +1048,35 @@ function render() {
   updateAccessibleLabel();
 }
 
+function clearFeedbackAnimation() {
+  if (feedbackAnimationFrameId !== null) {
+    cancelAnimationFrame(feedbackAnimationFrameId);
+    feedbackAnimationFrameId = null;
+  }
+  feedbackAnimationUntil = 0;
+  restorationFeedbackMechanismIndex = -1;
+  restorationFeedbackStartedAt = 0;
+  restorationFeedbackUntil = 0;
+}
+
+function scheduleFeedbackAnimation(until) {
+  feedbackAnimationUntil = Math.max(feedbackAnimationUntil, until);
+  if (feedbackAnimationFrameId !== null || (currentLevel === 2 && animationFrameId !== null)) return;
+
+  const renderFeedbackFrame = (now) => {
+    render();
+    if (now < feedbackAnimationUntil) {
+      feedbackAnimationFrameId = requestAnimationFrame(renderFeedbackFrame);
+    } else {
+      feedbackAnimationFrameId = null;
+      restorationFeedbackMechanismIndex = -1;
+    }
+  };
+  feedbackAnimationFrameId = requestAnimationFrame(renderFeedbackFrame);
+}
+
 function resetMechanisms() {
+  clearFeedbackAnimation();
   for (const mechanism of mechanisms) {
     mechanism.activated = false;
     if (typeof mechanism.position === "number") mechanism.position = 0;
@@ -987,6 +1084,7 @@ function resetMechanisms() {
   selectedMechanism = 0;
   blockerLockoutUntil = 0;
   collisionFeedbackUntil = 0;
+  collisionFeedbackStartedAt = 0;
   resetPlayerToSpawn();
 }
 
@@ -1052,6 +1150,7 @@ function movePlayer(now, deltaSeconds) {
       resetPlayerToSpawn();
       blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
       collisionFeedbackUntil = blockerLockoutUntil;
+      collisionFeedbackStartedAt = now;
       announce("Collision! A moving blocker hit the explorer. Returned to spawn; interactions paused for 1.4 seconds. Restored progress is safe.");
       return;
     }
@@ -1170,11 +1269,15 @@ function interactWithMechanism(index) {
     mechanism.activated = true;
     selectedMechanism = index;
     level2Complete = currentLevel === 2;
+    restorationFeedbackMechanismIndex = index;
+    restorationFeedbackStartedAt = performance.now();
+    restorationFeedbackUntil = restorationFeedbackStartedAt + RESTORATION_FEEDBACK_DURATION;
     if (level2Complete && animationFrameId !== null) {
       cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
     }
     render();
+    scheduleFeedbackAnimation(restorationFeedbackUntil);
     const { completed, remaining } = getRestorationProgress();
     announce(
       currentLevel === 2
@@ -1186,10 +1289,14 @@ function interactWithMechanism(index) {
 
   if (advanceMechanism(mechanism)) {
     mechanism.activated = true;
+    restorationFeedbackMechanismIndex = index;
+    restorationFeedbackStartedAt = performance.now();
+    restorationFeedbackUntil = restorationFeedbackStartedAt + RESTORATION_FEEDBACK_DURATION;
     const nextMechanism = mechanisms.findIndex((item) => !item.activated && canInteractWith(item));
     if (nextMechanism >= 0) selectedMechanism = nextMechanism;
   }
   render();
+  if (mechanism.activated) scheduleFeedbackAnimation(restorationFeedbackUntil);
   const { completed, remaining } = getRestorationProgress();
   if (mechanism.activated) {
     const unlockedArea = mechanism.type === "gear"
