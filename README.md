@@ -31,8 +31,8 @@ The canvas is keyboard-focusable and provides a live status announcement for gam
 
 ## Gameplay rules
 
-- **Level 1 — Training Chamber:** Untimed. The Gear and Dial each start at position 1 of 4 and must be aligned to target position 3. Each interaction advances one position. The Seal is locked until both are restored.
-- **Level 2 — Temple Gauntlet:** Starts with a fresh 60-second timer and resets the mechanisms. Restore the Gear, Dial, and Seal before time runs out.
+- **Level 1 - Training Chamber:** Untimed. The Gear and Dial each start at position 1 of 4 and must be aligned to target position 3. Each interaction advances one position. The Seal is locked until both are restored.
+- **Level 2 - Temple Gauntlet:** Starts with a fresh 60-second timer and resets the mechanisms. Restore the Gear, Dial, and Seal before time runs out.
 - **Wardens:** Three blockers patrol fixed routes in Level 2. A collision returns the player to the spawn point and disables movement/interactions for 1.4 seconds. Restored mechanisms and score are preserved.
 - **Score:** Each restored mechanism is worth 100 points, up to 300 per level. The score resets when Level 2 starts or is retried.
 - **Completion and retry:** Restoring all three mechanisms opens the exit and stops the timer. If time expires, interactions stop; press **R**, **Enter**, or **Space**, or click **Retry Level 2** to restart with a fresh timer and no restored progress.
