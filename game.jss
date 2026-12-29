@@ -22,6 +22,19 @@ const mechanisms = [
   { id: "III", label: "RELEASE SEAL", type: "seal", x: 640, y: 505, activated: false }
 ];
 let selectedMechanism = 0;
+const LEVEL_TWO_DURATION = 60;
+const BLOCKER_LOCKOUT_DURATION = 1400;
+const BLOCKER_CONTACT_RADIUS = 36;
+let currentLevel = 1;
+let timeRemaining = LEVEL_TWO_DURATION;
+let level2StartedAt = 0;
+let level2Expired = false;
+let level2Complete = false;
+let blockerLockoutUntil = 0;
+let blockedMechanismIndex = -1;
+let animationFrameId = null;
+
+const LEVEL_TWO_BUTTON = { x: 760, y: 650, width: 220, height: 45 };
 
 function canInteractWith(mechanism) {
   return mechanism.type !== "seal" || (mechanisms[0].activated && mechanisms[1].activated);
@@ -38,6 +51,26 @@ function mechanismStatus(mechanism) {
     return canInteractWith(mechanism) ? "READY TO RELEASE" : "RESTORE GEAR + DIAL FIRST";
   }
   return `POSITION ${mechanism.position + 1}/4 · TARGET ${mechanism.target + 1}`;
+}
+
+function formatTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+function getMovingBlockers(now) {
+  if (currentLevel !== 2 || level2Expired || level2Complete) return [];
+  const elapsed = (now - level2StartedAt) / 1000;
+  const speed = 0.65;
+  return [-Math.PI / 2, Math.PI / 2].map((phase) => {
+    const angle = phase + elapsed * speed;
+    return {
+      x: 640 + Math.cos(angle) * 150,
+      y: 354 + Math.sin(angle) * 145,
+      angle
+    };
+  });
 }
 
 function roundedRect(x, y, width, height, radius, fill, stroke, lineWidth) {
@@ -176,6 +209,13 @@ function drawMechanismNode(mechanism, index) {
   context.strokeStyle = activated ? "#b9f1cd" : available ? "#f5e4b7" : "#aaa083";
   context.lineWidth = 3;
   context.stroke();
+  if (currentLevel === 2 && index === blockedMechanismIndex && performance.now() < blockerLockoutUntil) {
+    context.beginPath();
+    context.arc(x, y, 29, 0, Math.PI * 2);
+    context.strokeStyle = "#e06d52";
+    context.lineWidth = 3;
+    context.stroke();
+  }
   context.fillStyle = activated ? "#eaffef" : available ? "#f5e4b7" : "#c2b89d";
   context.font = "bold 13px Georgia";
   context.textAlign = "center";
@@ -276,9 +316,59 @@ function drawRestoredRoute(points) {
   context.restore();
 }
 
+function drawBlockerTrack() {
+  if (currentLevel !== 2 || level2Expired || level2Complete) return;
+  context.save();
+  context.beginPath();
+  context.ellipse(640, 354, 150, 145, 0, 0, Math.PI * 2);
+  context.setLineDash([6, 9]);
+  context.strokeStyle = "#d36f4a88";
+  context.lineWidth = 3;
+  context.stroke();
+  context.restore();
+}
+
+function drawMovingBlockers() {
+  const blockers = getMovingBlockers(performance.now());
+  for (const blocker of blockers) {
+    context.save();
+    context.translate(blocker.x, blocker.y);
+    context.rotate(blocker.angle);
+    context.shadowColor = "#e36c49";
+    context.shadowBlur = 15;
+    context.beginPath();
+    for (let point = 0; point < 12; point += 1) {
+      const angle = (point / 12) * Math.PI * 2;
+      const radius = point % 2 === 0 ? 15 : 11;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+      if (point === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.closePath();
+    context.fillStyle = "#9c4938";
+    context.fill();
+    context.strokeStyle = "#efbd75";
+    context.lineWidth = 2;
+    context.stroke();
+    context.beginPath();
+    context.arc(0, 0, 5, 0, Math.PI * 2);
+    context.fillStyle = "#f3d38e";
+    context.fill();
+    context.restore();
+  }
+}
+
 function drawHeader() {
   const { completed, remaining } = getRestorationProgress();
   const progress = (completed / mechanisms.length) * 100;
+  const stageTitle = currentLevel === 1 ? "LEVEL 01 · TRAINING CHAMBER" : "LEVEL 02 · TEMPLE GAUNTLET";
+  const timeLabel = currentLevel === 1 ? "TIME LIMIT" : "TIME LEFT";
+  const timeValue = currentLevel === 1
+    ? "NONE"
+    : level2Complete
+      ? "CLEAR"
+      : formatTime(timeRemaining);
   context.fillStyle = "#141a16";
   context.fillRect(0, 0, W, 91);
   line(0, 90, W, 90, "#947b4e", 2);
@@ -286,15 +376,15 @@ function drawHeader() {
   context.font = "bold 13px Arial";
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
-  context.fillText("LEVEL 01 · TRAINING CHAMBER", 38, 31);
+  context.fillText(stageTitle, 38, 31);
   context.fillStyle = colors.text;
   context.font = "bold 26px Georgia";
   context.fillText("ANCIENT MECHANISM", 36, 64);
 
   line(356, 22, 356, 69, "#554d3c", 1);
-  drawStat(390, "LEVEL", "01", 92);
+  drawStat(390, "LEVEL", String(currentLevel).padStart(2, "0"), 92);
   drawStat(538, "SCORE", String(completed * 100).padStart(4, "0"), 118);
-  drawStat(714, "TIME LIMIT", "NONE", 106);
+  drawStat(714, timeLabel, timeValue, 106);
 
   context.fillStyle = colors.muted;
   context.font = "bold 10px Arial";
@@ -371,6 +461,7 @@ function drawRoom() {
 
   drawTempleReliefs();
   drawMechanicalPathways();
+  drawBlockerTrack();
   drawPillar(244, 145);
   drawPillar(1018, 145);
   drawArch();
@@ -385,6 +476,7 @@ function drawRoom() {
   drawMechanism();
   drawRoomDetails();
   mechanisms.forEach(drawMechanismNode);
+  drawMovingBlockers();
 }
 
 function drawPillar(x, y) {
@@ -653,15 +745,36 @@ function drawFooter() {
   context.fillText(`Restore gear, dial, seal: ${completed} complete · ${remaining} remaining.`, 88, 681);
 
   line(535, 650, 535, 710, "#554d3c", 1);
+  const showContinue = currentLevel === 1 && completed === mechanisms.length;
+  const showRetry = currentLevel === 2 && level2Expired;
   context.fillStyle = colors.gold;
   context.font = "bold 10px Arial";
-  context.fillText("TRAINING GUIDE", 562, 660);
-  context.fillStyle = colors.text;
-  context.font = "10px Arial";
-  context.fillText(trainingHint, 562, 680);
-  context.fillStyle = colors.muted;
-  context.font = "9px Arial";
-  context.fillText("Arrows select · Enter/Space interact · no timer", 562, 698);
+  if (showContinue) {
+    context.fillText("TRAINING COMPLETE", 562, 660);
+    drawFooterAction("CONTINUE TO LEVEL 2", "ENTER TO BEGIN · 60 SECONDS");
+  } else if (showRetry) {
+    context.fillText("TIME EXPIRED", 562, 660);
+    drawFooterAction("RETRY LEVEL 2", "R TO RESTART · 60 SECONDS");
+  } else if (level2Complete) {
+    context.fillText("LEVEL 2 COMPLETE", 562, 660);
+    context.fillStyle = colors.text;
+    context.font = "10px Arial";
+    context.fillText("All mechanisms restored; all pathways open.", 562, 680);
+  } else {
+    context.fillText(currentLevel === 1 ? "TRAINING GUIDE" : "LEVEL 2 · MOVING WARDENS", 562, 660);
+    context.fillStyle = colors.text;
+    context.font = "10px Arial";
+    context.fillText(trainingHint, 562, 680);
+    context.fillStyle = colors.muted;
+    context.font = "9px Arial";
+    context.fillText(
+      currentLevel === 1
+        ? "Arrows select · Enter/Space interact · no timer"
+        : "Arrows select · Enter/Space interact · 1-3 direct",
+      562,
+      698
+    );
+  }
 
   roundedRect(1010, 652, 232, 39, 5, "#242a23", "#716141", 1);
   context.fillStyle = colors.paleGold;
@@ -673,18 +786,40 @@ function drawFooter() {
   context.fillText("CHAMBER 01  ·  THE SUNKEN CLOCKWORK", 1126, 682);
 }
 
+function drawFooterAction(label, instruction) {
+  const { x, y, width, height } = LEVEL_TWO_BUTTON;
+  roundedRect(x, y, width, height, 5, "#27372d", "#9acb98", 2);
+  context.fillStyle = "#e7ebcf";
+  context.font = "bold 11px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, x + width / 2, y + 15);
+  context.fillStyle = "#a9c39d";
+  context.font = "9px Arial";
+  context.fillText(instruction, x + width / 2, y + 32);
+  context.textAlign = "left";
+}
+
 function getTrainingHint() {
-  let trainingHint;
-  if (!mechanisms[0].activated) {
-    trainingHint = "NEXT: Turn Gear — press 1 or click node I to align target 3.";
-  } else if (!mechanisms[1].activated) {
-    trainingHint = "NEXT: Set Dial — press 2 or click node II to align target 3.";
-  } else if (!mechanisms[2].activated) {
-    trainingHint = "NEXT: Release Seal — press 3 or click node III to open the exit.";
-  } else {
-    trainingHint = "Complete: paths are open. Explore freely; no timer.";
+  if (currentLevel === 1) {
+    if (mechanisms.every((mechanism) => mechanism.activated)) {
+      return "Training complete. Continue when you're ready; there is no timer.";
+    }
+    if (!mechanisms[0].activated) return "NEXT: Turn Gear — press 1 or click node I to align target 3.";
+    if (!mechanisms[1].activated) return "NEXT: Set Dial — press 2 or click node II to align target 3.";
+    return "NEXT: Release Seal — press 3 or click node III to open the exit.";
   }
-  return trainingHint;
+  if (level2Expired) return "Time expired. Press R or use Retry Level 2 to try again.";
+  if (level2Complete) return "Level 2 complete. All pathways are open.";
+  const lockoutRemaining = blockerLockoutUntil - performance.now();
+  if (lockoutRemaining > 0) {
+    return `BLOCKER HIT · Wait ${(lockoutRemaining / 1000).toFixed(1)}s; restored progress is safe.`;
+  }
+  const nextMechanism = mechanisms.find((mechanism) => !mechanism.activated && canInteractWith(mechanism));
+  if (nextMechanism) {
+    return `Avoid wardens; when clear, interact with ${nextMechanism.label} (${nextMechanism.id}).`;
+  }
+  return "Avoid moving wardens and keep the pathways clear.";
 }
 
 function announce(message) {
@@ -698,10 +833,16 @@ function updateAccessibleLabel() {
     .join(". ");
   const paths = `West Passage ${mechanisms[0].activated ? "open" : "locked"}. East Passage ${mechanisms[1].activated ? "open" : "locked"}. Final exit ${mechanisms[2].activated ? "open" : "sealed"}.`;
   const trainingHint = getTrainingHint();
-  canvas.setAttribute(
-    "aria-label",
-    `Ancient Mechanism level 1 training stage with no timer. ${completed} mechanisms completed, ${remaining} remaining. ${details}. ${paths} Training hint: ${trainingHint} Controls: use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
-  );
+  const stageDescription = currentLevel === 1
+    ? "Level 1 training stage with no timer."
+    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. Moving blockers are active.`;
+  const lockout = performance.now() < blockerLockoutUntil
+    ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
+    : "";
+  const label = `Ancient Mechanism ${stageDescription} ${completed} mechanisms completed, ${remaining} remaining. ${details}. ${paths} Training hint: ${trainingHint}${lockout} Controls: use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`;
+  if (canvas.getAttribute("aria-label") !== label) {
+    canvas.setAttribute("aria-label", label);
+  }
 }
 
 function render() {
@@ -715,9 +856,89 @@ function render() {
   updateAccessibleLabel();
 }
 
+function resetMechanisms() {
+  for (const mechanism of mechanisms) {
+    mechanism.activated = false;
+    if (typeof mechanism.position === "number") mechanism.position = 0;
+  }
+  selectedMechanism = 0;
+  blockedMechanismIndex = -1;
+  blockerLockoutUntil = 0;
+}
+
+function updateLevelTwoFrame(now) {
+  animationFrameId = null;
+  if (currentLevel !== 2 || level2Complete || level2Expired) return;
+
+  const elapsed = now - level2StartedAt;
+  timeRemaining = Math.max(0, Math.ceil((LEVEL_TWO_DURATION * 1000 - elapsed) / 1000));
+  if (elapsed >= LEVEL_TWO_DURATION * 1000) {
+    timeRemaining = 0;
+    level2Expired = true;
+    blockerLockoutUntil = 0;
+    blockedMechanismIndex = -1;
+    render();
+    announce("Time expired. Press R or use Retry Level 2 to try again.");
+    return;
+  }
+
+  render();
+  animationFrameId = requestAnimationFrame(updateLevelTwoFrame);
+}
+
+function startLevelTwo() {
+  if (currentLevel !== 1 || getRestorationProgress().remaining > 0) return;
+  if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+  resetMechanisms();
+  currentLevel = 2;
+  timeRemaining = LEVEL_TWO_DURATION;
+  level2StartedAt = performance.now();
+  level2Expired = false;
+  level2Complete = false;
+  render();
+  announce("Level 2 started. Restore the mechanisms within 60 seconds and avoid the moving wardens.");
+  animationFrameId = requestAnimationFrame(updateLevelTwoFrame);
+}
+
+function retryLevelTwo() {
+  if (currentLevel !== 2 || !level2Expired) return;
+  resetMechanisms();
+  timeRemaining = LEVEL_TWO_DURATION;
+  level2StartedAt = performance.now();
+  level2Expired = false;
+  level2Complete = false;
+  render();
+  announce("Level 2 restarted. You have 60 seconds.");
+  animationFrameId = requestAnimationFrame(updateLevelTwoFrame);
+}
+
+function isWithinLevelButton(point) {
+  const button = LEVEL_TWO_BUTTON;
+  return point.x >= button.x
+    && point.x <= button.x + button.width
+    && point.y >= button.y
+    && point.y <= button.y + button.height;
+}
+
+function canvasPointFromPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - bounds.left) / bounds.width) * W,
+    y: ((event.clientY - bounds.top) / bounds.height) * H
+  };
+}
+
 function interactWithMechanism(index) {
   const mechanism = mechanisms[index];
   selectedMechanism = index;
+  if (level2Expired) {
+    announce("Time expired. Press R or use Retry Level 2 to try again.");
+    return;
+  }
+  if (level2Complete) {
+    announce("Level 2 is complete. All pathways are open.");
+    return;
+  }
   if (mechanism.activated) {
     announce(`${mechanism.label} is already restored.`);
     return;
@@ -727,13 +948,40 @@ function interactWithMechanism(index) {
     announce("Release Seal is locked. Align the Turn Gear and Set Dial first.");
     return;
   }
+  const now = performance.now();
+  if (currentLevel === 2 && now < blockerLockoutUntil) {
+    const wait = ((blockerLockoutUntil - now) / 1000).toFixed(1);
+    announce(`Warden impact. Interactions return in ${wait} seconds; restored progress is safe.`);
+    return;
+  }
+  if (currentLevel === 2) {
+    const blocker = getMovingBlockers(now).find((item) =>
+      Math.hypot(item.x - mechanism.x, item.y - mechanism.y) <= BLOCKER_CONTACT_RADIUS
+    );
+    if (blocker) {
+      blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
+      blockedMechanismIndex = index;
+      render();
+      announce("Warden impact. Interactions are paused for 1.4 seconds; restored progress is safe.");
+      return;
+    }
+  }
 
   if (mechanism.type === "seal") {
     mechanism.activated = true;
     selectedMechanism = index;
+    level2Complete = currentLevel === 2;
+    if (level2Complete && animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
     render();
     const { completed, remaining } = getRestorationProgress();
-    announce(`Release Seal restored. The final exit is open. ${completed} complete, ${remaining} remaining.`);
+    announce(
+      currentLevel === 2
+        ? `Level 2 complete. The final exit is open. ${completed} complete, ${remaining} remaining.`
+        : "Training complete. Click Continue to Level 2 or press Enter when ready."
+    );
     return;
   }
 
@@ -756,14 +1004,23 @@ function interactWithMechanism(index) {
 }
 
 function mechanismAtPointer(event) {
-  const bounds = canvas.getBoundingClientRect();
-  const x = ((event.clientX - bounds.left) / bounds.width) * W;
-  const y = ((event.clientY - bounds.top) / bounds.height) * H;
-  return mechanisms.findIndex((mechanism) => Math.hypot(x - mechanism.x, y - mechanism.y) <= 28);
+  const point = canvasPointFromPointer(event);
+  return mechanisms.findIndex((mechanism) => Math.hypot(point.x - mechanism.x, point.y - mechanism.y) <= 28);
 }
 
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0) return;
+  const point = canvasPointFromPointer(event);
+  if (isWithinLevelButton(point)) {
+    if (currentLevel === 1 && getRestorationProgress().remaining === 0) {
+      startLevelTwo();
+      return;
+    }
+    if (currentLevel === 2 && level2Expired) {
+      retryLevelTwo();
+      return;
+    }
+  }
   const index = mechanismAtPointer(event);
   if (index < 0) return;
   canvas.focus();
@@ -771,6 +1028,13 @@ canvas.addEventListener("pointerdown", (event) => {
 });
 
 canvas.addEventListener("pointermove", (event) => {
+  const point = canvasPointFromPointer(event);
+  if (isWithinLevelButton(point)
+    && ((currentLevel === 1 && getRestorationProgress().remaining === 0)
+      || (currentLevel === 2 && level2Expired))) {
+    canvas.style.cursor = "pointer";
+    return;
+  }
   const index = mechanismAtPointer(event);
   canvas.style.cursor = index < 0
     ? "default"
@@ -788,6 +1052,11 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 canvas.addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() === "r" && currentLevel === 2 && level2Expired) {
+    event.preventDefault();
+    retryLevelTwo();
+    return;
+  }
   if (event.key === "ArrowRight" || event.key === "ArrowDown") {
     event.preventDefault();
     selectedMechanism = (selectedMechanism + 1) % mechanisms.length;
@@ -804,6 +1073,14 @@ canvas.addEventListener("keydown", (event) => {
   }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
+    if (currentLevel === 1 && getRestorationProgress().remaining === 0) {
+      startLevelTwo();
+      return;
+    }
+    if (currentLevel === 2 && level2Expired) {
+      retryLevelTwo();
+      return;
+    }
     interactWithMechanism(selectedMechanism);
     return;
   }
