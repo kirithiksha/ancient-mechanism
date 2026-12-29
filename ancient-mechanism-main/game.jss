@@ -21,6 +21,7 @@ const mechanisms = [
   { id: "II", label: "SET DIAL", type: "dial", x: 773, y: 360, position: 0, target: 2, activated: false },
   { id: "III", label: "RELEASE SEAL", type: "seal", x: 640, y: 505, activated: false }
 ];
+const LEVEL_TWO_DURATION = 60;
 const MECHANISM_POSITION_COUNT = 4;
 let selectedMechanism = 0;
 const BLOCKER_LOCKOUT_DURATION = 1400;
@@ -32,7 +33,7 @@ const PLAYER_MOVEMENT_SPEED = 190;
 const MOVEMENT_STEP_SECONDS = 1 / 60;
 const MAX_FRAME_DELTA_SECONDS = 0.25;
 let currentLevel = 1;
-let timeRemaining = 0;
+let timeRemaining = LEVEL_TWO_DURATION;
 let level2StartedAt = 0;
 let level2Expired = false;
 let level2Complete = false;
@@ -476,12 +477,12 @@ function drawHeader() {
   const { completed, remaining } = getRestorationProgress();
   const progress = (completed / mechanisms.length) * 100;
   const stageTitle = currentLevel === 1 ? "LEVEL 01 · TRAINING CHAMBER" : "LEVEL 02 · TEMPLE GAUNTLET";
-  const timeLabel = "TIME LIMIT";
+  const timeLabel = currentLevel === 1 ? "TIME LIMIT" : "TIME LEFT";
   const timeValue = currentLevel === 1
     ? "NONE"
     : level2Complete
       ? "CLEAR"
-      : "NONE";
+      : formatTime(timeRemaining);
   context.fillStyle = "#141a16";
   context.fillRect(0, 0, W, 91);
   line(0, 90, W, 90, "#947b4e", 2);
@@ -866,10 +867,10 @@ function drawFooter() {
   context.font = "bold 10px Arial";
   if (showContinue) {
     context.fillText("TRAINING COMPLETE", 562, 660);
-    drawFooterAction("CONTINUE TO LEVEL 2", "ENTER TO BEGIN · NO TIME LIMIT");
+    drawFooterAction("CONTINUE TO LEVEL 2", "ENTER TO BEGIN · 60 SECONDS");
   } else if (showRetry) {
     context.fillText("TIME EXPIRED", 562, 660);
-    drawFooterAction("RETRY LEVEL 2", "R TO RESTART · NO TIME LIMIT");
+    drawFooterAction("RETRY LEVEL 2", "R TO RESTART · 60 SECONDS");
   } else if (level2Complete) {
     context.fillText("LEVEL 2 COMPLETE", 562, 660);
     context.fillStyle = colors.text;
@@ -924,7 +925,7 @@ function getTrainingHint() {
     if (!mechanisms[1].activated) return "NEXT: Set Dial — press 2 or click node II to align target 3.";
     return "NEXT: Release Seal — press 3 or click node III to open the exit.";
   }
-  if (level2Expired) return "Press R or use Retry Level 2 to restart with no time limit.";
+  if (level2Expired) return "Time expired. Press R or use Retry Level 2 to try again.";
   if (level2Complete) return "Level 2 complete. All pathways are open.";
   const lockoutRemaining = blockerLockoutUntil - performance.now();
   if (lockoutRemaining > 0) {
@@ -950,7 +951,7 @@ function updateAccessibleLabel() {
   const trainingHint = getTrainingHint();
   const stageDescription = currentLevel === 1
     ? "Level 1 training stage with no timer."
-    : "Level 2 relaxed stage with no timer. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision returns the explorer to spawn and pauses interactions for 1.4 seconds without losing restored progress.";
+    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision returns the explorer to spawn and pauses interactions for 1.4 seconds without losing restored progress.`;
   const lockout = performance.now() < blockerLockoutUntil
     ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
     : "";
@@ -1052,9 +1053,28 @@ function movePlayer(now, deltaSeconds) {
   }
 }
 
+function expireLevelTwo() {
+  timeRemaining = 0;
+  level2Expired = true;
+  blockerLockoutUntil = 0;
+  movementKeys.clear();
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  render();
+  announce("Time expired. Press R or use Retry Level 2 to try again.");
+}
+
 function updateLevelTwoFrame(now) {
   animationFrameId = null;
   if (currentLevel !== 2 || level2Complete || level2Expired) return;
+  const elapsed = now - level2StartedAt;
+  timeRemaining = Math.max(0, Math.ceil((LEVEL_TWO_DURATION * 1000 - elapsed) / 1000));
+  if (elapsed >= LEVEL_TWO_DURATION * 1000) {
+    expireLevelTwo();
+    return;
+  }
   const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), MAX_FRAME_DELTA_SECONDS);
   lastFrameAt = now;
   movePlayer(now, deltaSeconds);
@@ -1067,26 +1087,26 @@ function startLevelTwo() {
   if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
   resetMechanisms();
   currentLevel = 2;
-  timeRemaining = 0;
+  timeRemaining = LEVEL_TWO_DURATION;
   level2StartedAt = performance.now();
   lastFrameAt = level2StartedAt;
   level2Expired = false;
   level2Complete = false;
   render();
-  announce("Level 2 started. Restore the mechanisms at your own pace and avoid the moving wardens.");
+  announce("Level 2 started. Restore the mechanisms within 60 seconds and avoid the moving wardens.");
   animationFrameId = requestAnimationFrame(updateLevelTwoFrame);
 }
 
 function retryLevelTwo() {
   if (currentLevel !== 2 || !level2Expired) return;
   resetMechanisms();
-  timeRemaining = 0;
+  timeRemaining = LEVEL_TWO_DURATION;
   level2StartedAt = performance.now();
   lastFrameAt = level2StartedAt;
   level2Expired = false;
   level2Complete = false;
   render();
-  announce("Level 2 restarted with no time limit.");
+  announce("Level 2 restarted. You have 60 seconds.");
   animationFrameId = requestAnimationFrame(updateLevelTwoFrame);
 }
 
@@ -1109,8 +1129,14 @@ function canvasPointFromPointer(event) {
 function interactWithMechanism(index) {
   const mechanism = mechanisms[index];
   selectedMechanism = index;
+  if (currentLevel === 2
+    && !level2Complete
+    && performance.now() - level2StartedAt >= LEVEL_TWO_DURATION * 1000) {
+    expireLevelTwo();
+    return;
+  }
   if (level2Expired) {
-    announce("Press R or use Retry Level 2 to restart with no time limit.");
+    announce("Time expired. Press R or use Retry Level 2 to try again.");
     return;
   }
   if (level2Complete) {
