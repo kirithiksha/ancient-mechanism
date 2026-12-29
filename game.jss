@@ -1196,7 +1196,9 @@ canvas.addEventListener("keydown", (event) => {
   const movementKey = event.key.toLowerCase();
   if (currentLevel === 2 && ["w", "a", "s", "d"].includes(movementKey)) {
     event.preventDefault();
-    if (!level2Expired && !level2Complete) movementKeys.add(movementKey);
+    if (!level2Expired && !level2Complete && performance.now() >= blockerLockoutUntil) {
+      movementKeys.add(movementKey);
+    }
     return;
   }
   if (event.key.toLowerCase() === "r" && currentLevel === 2 && level2Expired) {
