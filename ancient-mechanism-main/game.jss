@@ -299,6 +299,19 @@ function drawMechanismNode(mechanism, index) {
   context.textBaseline = "middle";
   context.fillText(activated ? "✓" : id, x, y + 1);
 
+  const now = performance.now();
+  if (activated && index === restorationFeedbackMechanismIndex && now < restorationFeedbackUntil) {
+    const progress = (now - restorationFeedbackStartedAt) / RESTORATION_FEEDBACK_DURATION;
+    context.save();
+    context.globalAlpha = (1 - progress) * 0.7;
+    context.beginPath();
+    context.arc(x, y, 19 + progress * 5, 0, Math.PI * 2);
+    context.strokeStyle = colors.restoredGlow;
+    context.lineWidth = 2;
+    context.stroke();
+    context.restore();
+  }
+
   roundedRect(x - 88, y + 23, 176, 38, 4, `${colors.panel}ee`, activated ? colors.restoredGlow : colors.gold, 1);
   context.fillStyle = colors.text;
   context.font = "bold 12px Arial";
@@ -306,19 +319,6 @@ function drawMechanismNode(mechanism, index) {
   context.fillStyle = activated ? colors.restoredGlow : available ? "#e0bc70" : colors.muted;
   context.font = "bold 11px Arial";
   context.fillText(mechanismStatus(mechanism), x, y + 53);
-
-  const now = performance.now();
-  if (activated && index === restorationFeedbackMechanismIndex && now < restorationFeedbackUntil) {
-    const progress = (now - restorationFeedbackStartedAt) / RESTORATION_FEEDBACK_DURATION;
-    context.save();
-    context.globalAlpha = (1 - progress) * 0.7;
-    context.beginPath();
-    context.arc(x, y, 23 + progress * 11, 0, Math.PI * 2);
-    context.strokeStyle = colors.restoredGlow;
-    context.lineWidth = 2;
-    context.stroke();
-    context.restore();
-  }
 }
 
 function drawBlockedPassage(x, y, width, height, label, unlocked) {
