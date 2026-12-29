@@ -1152,10 +1152,12 @@ canvas.addEventListener("pointerdown", (event) => {
   const point = canvasPointFromPointer(event);
   if (isWithinLevelButton(point)) {
     if (currentLevel === 1 && getRestorationProgress().remaining === 0) {
+      canvas.focus();
       startLevelTwo();
       return;
     }
     if (currentLevel === 2 && level2Expired) {
+      canvas.focus();
       retryLevelTwo();
       return;
     }
@@ -1191,6 +1193,12 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 canvas.addEventListener("keydown", (event) => {
+  const movementKey = event.key.toLowerCase();
+  if (currentLevel === 2 && ["w", "a", "s", "d"].includes(movementKey)) {
+    event.preventDefault();
+    if (!level2Expired && !level2Complete) movementKeys.add(movementKey);
+    return;
+  }
   if (event.key.toLowerCase() === "r" && currentLevel === 2 && level2Expired) {
     event.preventDefault();
     retryLevelTwo();
@@ -1227,6 +1235,14 @@ canvas.addEventListener("keydown", (event) => {
     event.preventDefault();
     interactWithMechanism(Number(event.key) - 1);
   }
+});
+
+canvas.addEventListener("keyup", (event) => {
+  movementKeys.delete(event.key.toLowerCase());
+});
+
+canvas.addEventListener("blur", () => {
+  movementKeys.clear();
 });
 
 render();
