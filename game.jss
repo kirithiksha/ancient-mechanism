@@ -16,6 +16,13 @@ const colors = {
   glow: "#e8bb67"
 };
 
+const mechanisms = [
+  { id: "I", label: "TURN GEAR", x: 507, y: 360, activated: false },
+  { id: "II", label: "SET DIAL", x: 773, y: 360, activated: false },
+  { id: "III", label: "RELEASE SEAL", x: 640, y: 505, activated: false }
+];
+let selectedMechanism = 0;
+
 function roundedRect(x, y, width, height, radius, fill, stroke, lineWidth) {
   context.beginPath();
   context.roundRect(x, y, width, height, radius);
@@ -89,29 +96,48 @@ function drawGear(cx, cy, radius, teeth, color, centerColor) {
   context.restore();
 }
 
-function drawInteractionPoint(x, y, label, caption) {
+function drawMechanismNode(mechanism, index) {
+  const { x, y, id, label, activated } = mechanism;
+  const accent = activated ? "#86d9ad" : "#dfb965";
+  const darkAccent = activated ? "#274e3e" : "#55442a";
+
+  if (index === selectedMechanism) {
+    context.beginPath();
+    context.arc(x, y, 25, 0, Math.PI * 2);
+    context.strokeStyle = activated ? "#a5ebc3" : "#f1d58e";
+    context.lineWidth = 2;
+    context.stroke();
+  }
+
   context.save();
-  context.shadowColor = "#e7b65a";
-  context.shadowBlur = 18;
+  context.shadowColor = accent;
+  context.shadowBlur = activated ? 20 : 12;
   context.beginPath();
   context.arc(x, y, 17, 0, Math.PI * 2);
-  context.fillStyle = "#d8b15f";
+  context.fillStyle = activated ? "#6ec596" : "#d8b15f";
   context.fill();
   context.restore();
+
   context.beginPath();
   context.arc(x, y, 17, 0, Math.PI * 2);
-  context.strokeStyle = "#f5e4b7";
-  context.lineWidth = 2;
+  context.fillStyle = darkAccent;
+  context.fill();
+  context.strokeStyle = activated ? "#b9f1cd" : "#f5e4b7";
+  context.lineWidth = 3;
   context.stroke();
-  context.fillStyle = "#302719";
-  context.font = "bold 15px Georgia";
+  context.fillStyle = activated ? "#eaffef" : "#f5e4b7";
+  context.font = "bold 13px Georgia";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(label, x, y + 1);
-  roundedRect(x - 63, y + 24, 126, 23, 4, "#191e19dd", "#92794c", 1);
-  context.fillStyle = colors.paleGold;
-  context.font = "10px Arial";
-  context.fillText(caption, x, y + 36);
+  context.fillText(activated ? "✓" : id, x, y + 1);
+
+  roundedRect(x - 72, y + 23, 144, 34, 4, "#191e19ee", activated ? "#6ca880" : "#92794c", 1);
+  context.fillStyle = colors.text;
+  context.font = "bold 10px Arial";
+  context.fillText(label, x, y + 35);
+  context.fillStyle = activated ? "#9de0b5" : "#e0bc70";
+  context.font = "bold 9px Arial";
+  context.fillText(activated ? "RESTORED" : "NEEDS RESTORE", x, y + 49);
 }
 
 function drawBlockedPassage(x, y, width, height, label) {
@@ -152,6 +178,8 @@ function drawBlockedPassage(x, y, width, height, label) {
 }
 
 function drawHeader() {
+  const restoredCount = mechanisms.filter((mechanism) => mechanism.activated).length;
+  const progress = (restoredCount / mechanisms.length) * 100;
   context.fillStyle = "#141a16";
   context.fillRect(0, 0, W, 91);
   line(0, 90, W, 90, "#947b4e", 2);
@@ -166,22 +194,24 @@ function drawHeader() {
 
   line(356, 22, 356, 69, "#554d3c", 1);
   drawStat(390, "LEVEL", "01", 92);
-  drawStat(538, "SCORE", "0000", 118);
+  drawStat(538, "SCORE", String(restoredCount * 100).padStart(4, "0"), 118);
   drawStat(714, "TIME", "04:32", 106);
 
   context.fillStyle = colors.muted;
   context.font = "bold 10px Arial";
-  context.fillText("CHAMBER SEAL", 900, 31);
+  context.fillText("MECHANISMS RESTORED", 900, 31);
   roundedRect(900, 42, 320, 13, 6, "#35382e", "#6f6349", 1);
-  roundedRect(902, 44, 112, 9, 4, "#b18d4e");
+  if (progress > 0) {
+    roundedRect(902, 44, 316 * progress / 100, 9, 4, "#83bd91");
+  }
   context.fillStyle = colors.paleGold;
   context.font = "bold 11px Arial";
   context.textAlign = "right";
-  context.fillText("35%", 1220, 72);
+  context.fillText(`${Math.round(progress)}%`, 1220, 72);
   context.textAlign = "left";
   context.fillStyle = colors.muted;
   context.font = "10px Arial";
-  context.fillText("ALIGN THE THREE RELIC GEARS", 900, 72);
+  context.fillText("RESTORE ALL THREE MECHANISMS", 900, 72);
 }
 
 function drawStat(x, label, value, valueOffset) {
@@ -248,10 +278,8 @@ function drawRoom() {
   drawBlockedPassage(283, 277, 122, 102, "LOCKED");
   drawBlockedPassage(875, 277, 122, 102, "LOCKED");
   drawMechanism();
-  drawInteractionPoint(507, 360, "I", "TURN GEAR");
-  drawInteractionPoint(773, 360, "II", "SET DIAL");
-  drawInteractionPoint(640, 505, "III", "RELEASE SEAL");
   drawRoomDetails();
+  mechanisms.forEach(drawMechanismNode);
 }
 
 function drawPillar(x, y) {
@@ -454,6 +482,7 @@ function drawRoomDetails() {
 }
 
 function drawFooter() {
+  const restoredCount = mechanisms.filter((mechanism) => mechanism.activated).length;
   context.fillStyle = "#141a16";
   context.fillRect(0, 631, W, 89);
   line(0, 631, W, 631, "#947b4e", 2);
@@ -469,16 +498,16 @@ function drawFooter() {
   context.font = "bold 10px Arial";
   context.fillText("CURRENT OBJECTIVE", 88, 660);
   context.fillStyle = colors.text;
-  context.font = "15px Georgia";
-  context.fillText("Restore power to the central sun dial.", 88, 681);
+  context.font = "14px Georgia";
+  context.fillText(`Restore all three chamber mechanisms. ${restoredCount}/3 complete.`, 88, 681);
 
   line(535, 650, 535, 696, "#554d3c", 1);
   context.fillStyle = colors.gold;
   context.font = "bold 10px Arial";
-  context.fillText("MECHANISM POINTS", 562, 660);
+  context.fillText("NODE CONTROLS", 562, 660);
   context.fillStyle = colors.muted;
-  context.font = "12px Arial";
-  context.fillText("I   Gear      II   Dial      III   Seal", 562, 683);
+  context.font = "11px Arial";
+  context.fillText("Click a node or press 1, 2, 3 to restore", 562, 683);
 
   roundedRect(1010, 652, 232, 39, 5, "#242a23", "#716141", 1);
   context.fillStyle = colors.paleGold;
@@ -490,10 +519,94 @@ function drawFooter() {
   context.fillText("CHAMBER 01  ·  THE SUNKEN CLOCKWORK", 1126, 682);
 }
 
-context.lineJoin = "round";
-context.lineCap = "round";
-context.fillStyle = colors.ink;
-context.fillRect(0, 0, W, H);
-drawRoom();
-drawHeader();
-drawFooter();
+function announce(message) {
+  document.getElementById("gameStatus").textContent = message;
+}
+
+function updateAccessibleLabel() {
+  const restored = mechanisms.filter((mechanism) => mechanism.activated).length;
+  const details = mechanisms
+    .map((mechanism) => `${mechanism.label}: ${mechanism.activated ? "restored" : "needs restoration"}`)
+    .join(". ");
+  canvas.setAttribute(
+    "aria-label",
+    `Ancient Mechanism interactive temple chamber. ${restored} of ${mechanisms.length} mechanisms restored. ${details}. Focus and use arrow keys to select a mechanism, then press Enter or Space to toggle it. Press 1, 2, or 3 to toggle a mechanism directly.`
+  );
+}
+
+function render() {
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.fillStyle = colors.ink;
+  context.fillRect(0, 0, W, H);
+  drawRoom();
+  drawHeader();
+  drawFooter();
+  updateAccessibleLabel();
+}
+
+function toggleMechanism(index) {
+  const mechanism = mechanisms[index];
+  mechanism.activated = !mechanism.activated;
+  selectedMechanism = index;
+  render();
+  const state = mechanism.activated ? "restored" : "needs restoration";
+  const restored = mechanisms.filter((item) => item.activated).length;
+  announce(`${mechanism.label} ${state}. ${restored} of ${mechanisms.length} mechanisms restored.`);
+}
+
+function mechanismAtPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  const x = ((event.clientX - bounds.left) / bounds.width) * W;
+  const y = ((event.clientY - bounds.top) / bounds.height) * H;
+  return mechanisms.findIndex((mechanism) => Math.hypot(x - mechanism.x, y - mechanism.y) <= 28);
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  const index = mechanismAtPointer(event);
+  if (index < 0) return;
+  canvas.focus();
+  toggleMechanism(index);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  const index = mechanismAtPointer(event);
+  canvas.style.cursor = index < 0 ? "default" : "pointer";
+  if (index >= 0 && selectedMechanism !== index) {
+    selectedMechanism = index;
+    render();
+  }
+});
+
+canvas.addEventListener("pointerleave", () => {
+  canvas.style.cursor = "default";
+});
+
+canvas.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+    event.preventDefault();
+    selectedMechanism = (selectedMechanism + 1) % mechanisms.length;
+    render();
+    announce(`Selected ${mechanisms[selectedMechanism].label}. Press Enter or Space to toggle restoration.`);
+    return;
+  }
+  if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+    event.preventDefault();
+    selectedMechanism = (selectedMechanism + mechanisms.length - 1) % mechanisms.length;
+    render();
+    announce(`Selected ${mechanisms[selectedMechanism].label}. Press Enter or Space to toggle restoration.`);
+    return;
+  }
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    toggleMechanism(selectedMechanism);
+    return;
+  }
+  if (["1", "2", "3"].includes(event.key)) {
+    event.preventDefault();
+    toggleMechanism(Number(event.key) - 1);
+  }
+});
+
+render();

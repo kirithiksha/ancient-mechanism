@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="gameCanvas" width="1280" height="720" role="img" aria-label="Ancient Mechanism temple chamber with carved stone pillars, mechanical pathways, locked passages, interaction points, and level status.">
+  <canvas id="gameCanvas" width="1280" height="720" role="application" tabindex="0" aria-keyshortcuts="1 2 3 ArrowLeft ArrowRight Enter Space" aria-label="Ancient Mechanism interactive temple chamber. Focus and use arrow keys to select a mechanism, then press Enter or Space to toggle its restoration.">
     Your browser does not support the HTML Canvas.
   </canvas>
+  <div id="gameStatus" class="visually-hidden" aria-live="polite"></div>
   <script src="game.jss"></script>
 </body>
 </html>
