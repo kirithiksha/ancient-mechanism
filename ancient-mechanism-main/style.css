@@ -2,6 +2,13 @@
   box-sizing: border-box;
 }
 
+:root {
+  --temple-ink: #111714;
+  --temple-moss: #26302c;
+  --temple-brass: #a68a53;
+  --temple-highlight: #d5b66f;
+}
+
 html,
 body {
   width: 100%;
@@ -15,7 +22,7 @@ body {
   place-items: center;
   padding: 18px;
   background:
-    radial-gradient(ellipse at center, #26302c 0%, #111714 78%);
+    radial-gradient(ellipse at center, var(--temple-moss) 0%, var(--temple-ink) 78%);
 }
 
 #gameCanvas {
@@ -24,12 +31,12 @@ body {
   height: auto;
   aspect-ratio: 16 / 9;
   background: #171d19;
-  border: 1px solid #a68a53;
-  box-shadow: 0 24px 80px #0009, 0 0 0 5px #090d0b;
+  border: 1px solid var(--temple-brass);
+  box-shadow: 0 24px 80px #0009, 0 0 0 5px #090d0b, 0 0 28px #c5a35f22;
 }
 
 #gameCanvas:focus-visible {
-  outline: 3px solid #d5b66f;
+  outline: 3px solid var(--temple-highlight);
   outline-offset: 5px;
 }
 

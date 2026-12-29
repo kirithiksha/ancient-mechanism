@@ -13,7 +13,13 @@ const colors = {
   text: "#e7dfc7",
   muted: "#a9a28d",
   teal: "#54766c",
-  glow: "#e8bb67"
+  glow: "#e8bb67",
+  panel: "#141a16",
+  restored: "#86d9ad",
+  restoredGlow: "#8bd4a3",
+  hazard: "#9c4938",
+  hazardGlow: "#e36c49",
+  hazardEdge: "#efbd75"
 };
 
 const mechanisms = [
@@ -250,7 +256,7 @@ function drawGear(cx, cy, radius, teeth, color, centerColor, rotation, markerCol
 function drawMechanismNode(mechanism, index) {
   const { x, y, id, label, activated } = mechanism;
   const available = canInteractWith(mechanism);
-  const accent = activated ? "#86d9ad" : available ? "#dfb965" : "#92866a";
+  const accent = activated ? colors.restored : available ? "#dfb965" : "#92866a";
   const darkAccent = activated ? "#274e3e" : available ? "#55442a" : "#39372e";
 
   if (index === selectedMechanism) {
@@ -365,14 +371,14 @@ function drawBlockedPassage(x, y, width, height, label, unlocked) {
 
 function drawRestoredRoute(points) {
   context.save();
-  context.shadowColor = "#8bd4a3";
+  context.shadowColor = colors.restoredGlow;
   context.shadowBlur = 12;
   context.beginPath();
   context.moveTo(points[0][0], points[0][1]);
   for (let i = 1; i < points.length; i += 1) {
     context.lineTo(points[i][0], points[i][1]);
   }
-  context.strokeStyle = "#8bd4a3";
+  context.strokeStyle = colors.restoredGlow;
   context.lineWidth = 3;
   context.stroke();
   context.restore();
@@ -388,7 +394,7 @@ function drawBlockerTrack() {
       context.lineTo(patrol.points[i][0], patrol.points[i][1]);
     }
     context.setLineDash([6, 9]);
-    context.strokeStyle = "#d36f4a88";
+    context.strokeStyle = `${colors.hazardGlow}88`;
     context.lineWidth = 3;
     context.stroke();
   }
@@ -401,7 +407,7 @@ function drawMovingBlockers() {
     context.save();
     context.translate(blocker.x, blocker.y);
     context.rotate(blocker.angle);
-    context.shadowColor = "#e36c49";
+    context.shadowColor = colors.hazardGlow;
     context.shadowBlur = 15;
     context.beginPath();
     for (let point = 0; point < 12; point += 1) {
@@ -413,14 +419,14 @@ function drawMovingBlockers() {
       else context.lineTo(x, y);
     }
     context.closePath();
-    context.fillStyle = "#9c4938";
+    context.fillStyle = colors.hazard;
     context.fill();
-    context.strokeStyle = "#efbd75";
+    context.strokeStyle = colors.hazardEdge;
     context.lineWidth = 2;
     context.stroke();
     context.beginPath();
     context.arc(0, 0, 5, 0, Math.PI * 2);
-    context.fillStyle = "#f3d38e";
+    context.fillStyle = colors.paleGold;
     context.fill();
     context.restore();
   }
@@ -439,13 +445,13 @@ function drawPlayer() {
   if (collided) {
     context.beginPath();
     context.arc(0, 0, 21, 0, Math.PI * 2);
-    context.fillStyle = "#e5533b44";
+    context.fillStyle = `${colors.hazardGlow}44`;
     context.fill();
-    context.strokeStyle = "#ff9872";
+    context.strokeStyle = colors.hazardEdge;
     context.lineWidth = 2;
     context.stroke();
   }
-  roundedRect(-7, -3, 14, 15, 4, "#4b8d85", "#c5e1ba", 2);
+  roundedRect(-7, -3, 14, 15, 4, colors.teal, colors.paleGold, 2);
   context.beginPath();
   context.arc(0, -7, 5, 0, Math.PI * 2);
   context.fillStyle = "#d8b27a";
@@ -464,7 +470,7 @@ function drawPlayer() {
 function drawCollisionAlert() {
   if (performance.now() >= collisionFeedbackUntil) return;
   const recoverySeconds = Math.max(0, (collisionFeedbackUntil - performance.now()) / 1000);
-  roundedRect(460, 101, 360, 30, 5, "#542b25ee", "#ee8963", 2);
+  roundedRect(460, 101, 360, 30, 5, "#542b25ee", colors.hazardEdge, 2);
   context.fillStyle = "#ffe1bf";
   context.font = "bold 11px Arial";
   context.textAlign = "center";
@@ -483,7 +489,7 @@ function drawHeader() {
     : level2Complete
       ? "CLEAR"
       : formatTime(timeRemaining);
-  context.fillStyle = "#141a16";
+  context.fillStyle = colors.panel;
   context.fillRect(0, 0, W, 91);
   line(0, 90, W, 90, "#947b4e", 2);
   context.fillStyle = colors.gold;
@@ -842,7 +848,7 @@ function drawRoomDetails() {
 function drawFooter() {
   const { completed, remaining } = getRestorationProgress();
   const trainingHint = getTrainingHint();
-  context.fillStyle = "#141a16";
+  context.fillStyle = colors.panel;
   context.fillRect(0, 631, W, 89);
   line(0, 631, W, 631, "#947b4e", 2);
 
