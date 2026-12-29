@@ -1,0 +1,19 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Serve Ancient Mechanism",
+			"type": "shell",
+			"command": "python",
+			"args": [
+				"-m",
+				"http.server",
+				"4173",
+				"--directory",
+				"C:\\Users\\HP\\Downloads\\ancient-mechanism-main\\ancient-mechanism-main"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
