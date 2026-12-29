@@ -245,8 +245,8 @@ function drawRoom() {
   drawPillar(244, 145);
   drawPillar(1018, 145);
   drawArch();
-  drawBlockedPassage(283, 277, 122, 102, "SEALED");
-  drawBlockedPassage(875, 277, 122, 102, "SEALED");
+  drawBlockedPassage(283, 277, 122, 102, "LOCKED");
+  drawBlockedPassage(875, 277, 122, 102, "LOCKED");
   drawMechanism();
   drawInteractionPoint(507, 360, "I", "TURN GEAR");
   drawInteractionPoint(773, 360, "II", "SET DIAL");
