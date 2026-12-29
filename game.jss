@@ -1,11 +1,400 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 
-context.fillStyle = "#f3e5c2";
-context.fillRect(0, 0, canvas.width, canvas.height);
+const W = canvas.width;
+const H = canvas.height;
+const colors = {
+  ink: "#171d19",
+  deep: "#202923",
+  stone: "#514b3c",
+  stoneLight: "#81765a",
+  gold: "#c5a35f",
+  paleGold: "#ead7a6",
+  text: "#e7dfc7",
+  muted: "#a9a28d",
+  teal: "#54766c",
+  glow: "#e8bb67"
+};
 
-context.fillStyle = "#4a3a20";
-context.font = "700 64px Georgia";
-context.textAlign = "center";
-context.textBaseline = "middle";
-context.fillText("ANCIENT MECHANISM", canvas.width / 2, canvas.height / 2);
+function roundedRect(x, y, width, height, radius, fill, stroke, lineWidth) {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+  if (fill) {
+    context.fillStyle = fill;
+    context.fill();
+  }
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth || 1;
+    context.stroke();
+  }
+}
+
+function line(x1, y1, x2, y2, color, width) {
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.strokeStyle = color;
+  context.lineWidth = width || 1;
+  context.stroke();
+}
+
+function drawGear(cx, cy, radius, teeth, color, centerColor) {
+  context.save();
+  context.translate(cx, cy);
+  context.beginPath();
+  for (let i = 0; i < teeth * 4; i += 1) {
+    const angle = (i / (teeth * 4)) * Math.PI * 2;
+    const toothRadius = i % 4 < 2 ? radius : radius * 0.84;
+    const x = Math.cos(angle) * toothRadius;
+    const y = Math.sin(angle) * toothRadius;
+    if (i === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fillStyle = color;
+  context.fill();
+  context.strokeStyle = "#e3c47e";
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(0, 0, radius * 0.67, 0, Math.PI * 2);
+  context.strokeStyle = "#473b28";
+  context.lineWidth = 4;
+  context.stroke();
+  context.beginPath();
+  context.arc(0, 0, radius * 0.5, 0, Math.PI * 2);
+  context.fillStyle = centerColor || "#4c4738";
+  context.fill();
+  context.strokeStyle = "#d2b673";
+  context.lineWidth = 2;
+  context.stroke();
+
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * Math.PI * 2;
+    line(
+      Math.cos(angle) * radius * 0.18,
+      Math.sin(angle) * radius * 0.18,
+      Math.cos(angle) * radius * 0.45,
+      Math.sin(angle) * radius * 0.45,
+      "#c3a45f",
+      3
+    );
+  }
+  context.beginPath();
+  context.arc(0, 0, radius * 0.13, 0, Math.PI * 2);
+  context.fillStyle = "#d8bd7c";
+  context.fill();
+  context.restore();
+}
+
+function drawInteractionPoint(x, y, label, caption) {
+  context.save();
+  context.shadowColor = "#e7b65a";
+  context.shadowBlur = 18;
+  context.beginPath();
+  context.arc(x, y, 17, 0, Math.PI * 2);
+  context.fillStyle = "#d8b15f";
+  context.fill();
+  context.restore();
+  context.beginPath();
+  context.arc(x, y, 17, 0, Math.PI * 2);
+  context.strokeStyle = "#f5e4b7";
+  context.lineWidth = 2;
+  context.stroke();
+  context.fillStyle = "#302719";
+  context.font = "bold 15px Georgia";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, x, y + 1);
+  roundedRect(x - 63, y + 24, 126, 23, 4, "#191e19dd", "#92794c", 1);
+  context.fillStyle = colors.paleGold;
+  context.font = "10px Arial";
+  context.fillText(caption, x, y + 36);
+}
+
+function drawBlockedPassage(x, y, width, height, label) {
+  roundedRect(x, y, width, height, 5, "#171b18", "#776848", 2);
+  context.fillStyle = "#292a23";
+  context.fillRect(x + 7, y + 7, width - 14, height - 14);
+  for (let i = -height; i < width; i += 34) {
+    line(x + i, y + height - 9, x + i + height, y + 9, "#746b54", 8);
+    line(x + i + 5, y + height - 9, x + i + height + 5, y + 9, "#393a30", 3);
+  }
+  roundedRect(x + width / 2 - 48, y + height / 2 - 12, 96, 24, 4, "#211f19", "#9d7943", 1);
+  context.fillStyle = "#d6b66e";
+  context.font = "bold 10px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, x + width / 2, y + height / 2);
+}
+
+function drawHeader() {
+  context.fillStyle = "#141a16";
+  context.fillRect(0, 0, W, 91);
+  line(0, 90, W, 90, "#947b4e", 2);
+  context.fillStyle = colors.gold;
+  context.font = "bold 13px Arial";
+  context.textAlign = "left";
+  context.textBaseline = "alphabetic";
+  context.fillText("THE SUNKEN CLOCKWORK", 38, 31);
+  context.fillStyle = colors.text;
+  context.font = "bold 26px Georgia";
+  context.fillText("ANCIENT MECHANISM", 36, 64);
+
+  line(356, 22, 356, 69, "#554d3c", 1);
+  drawStat(390, "LEVEL", "01", 92);
+  drawStat(538, "SCORE", "0000", 118);
+  drawStat(714, "TIME", "04:32", 106);
+
+  context.fillStyle = colors.muted;
+  context.font = "bold 10px Arial";
+  context.fillText("CHAMBER SEAL", 900, 31);
+  roundedRect(900, 42, 320, 13, 6, "#35382e", "#6f6349", 1);
+  roundedRect(902, 44, 112, 9, 4, "#b18d4e");
+  context.fillStyle = colors.paleGold;
+  context.font = "bold 11px Arial";
+  context.textAlign = "right";
+  context.fillText("35%", 1220, 72);
+  context.textAlign = "left";
+  context.fillStyle = colors.muted;
+  context.font = "10px Arial";
+  context.fillText("ALIGN THE THREE RELIC GEARS", 900, 72);
+}
+
+function drawStat(x, label, value, valueOffset) {
+  context.fillStyle = colors.muted;
+  context.font = "bold 10px Arial";
+  context.textAlign = "left";
+  context.fillText(label, x, 32);
+  context.fillStyle = colors.paleGold;
+  context.font = "bold 24px Georgia";
+  context.fillText(value, x, 63);
+  if (valueOffset) line(x + valueOffset, 23, x + valueOffset, 68, "#554d3c", 1);
+}
+
+function drawRoom() {
+  const wall = context.createLinearGradient(0, 92, 0, 630);
+  wall.addColorStop(0, "#363b31");
+  wall.addColorStop(0.55, "#4a4638");
+  wall.addColorStop(1, "#262b25");
+  context.fillStyle = wall;
+  context.fillRect(0, 92, W, 538);
+
+  for (let row = 0; row < 7; row += 1) {
+    const y = 116 + row * 49;
+    const offset = row % 2 ? 0 : 44;
+    for (let x = -70 + offset; x < W; x += 148) {
+      roundedRect(x, y, 138, 39, 3, row % 2 ? "#ffffff05" : "#00000008", "#c8b98c12", 1);
+    }
+  }
+
+  const vignette = context.createRadialGradient(640, 345, 90, 640, 345, 600);
+  vignette.addColorStop(0, "#c1a16516");
+  vignette.addColorStop(1, "#080c0a99");
+  context.fillStyle = vignette;
+  context.fillRect(0, 92, W, 538);
+
+  roundedRect(192, 119, 896, 447, 11, "#272a23", "#988359", 3);
+  roundedRect(205, 132, 870, 421, 7, null, "#4c493b", 2);
+  context.fillStyle = "#474334";
+  context.beginPath();
+  context.moveTo(238, 535);
+  context.lineTo(1042, 535);
+  context.lineTo(855, 330);
+  context.lineTo(425, 330);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#a58b56";
+  context.lineWidth = 3;
+  context.stroke();
+
+  for (let i = 0; i < 7; i += 1) {
+    const y = 363 + i * i * 4.1;
+    line(310 - i * 9, y, 970 + i * 9, y, "#c2a66c22", 2);
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const x = 340 + i * 86;
+    line(640, 333, x, 551, "#d0b77a18", 1);
+  }
+
+  drawPillar(244, 145);
+  drawPillar(1018, 145);
+  drawArch();
+  drawBlockedPassage(283, 277, 122, 102, "SEALED");
+  drawBlockedPassage(875, 277, 122, 102, "SEALED");
+  drawMechanism();
+  drawInteractionPoint(507, 360, "I", "TURN GEAR");
+  drawInteractionPoint(773, 360, "II", "SET DIAL");
+  drawInteractionPoint(640, 497, "III", "RELEASE SEAL");
+  drawRoomDetails();
+}
+
+function drawPillar(x, y) {
+  context.fillStyle = "#696047";
+  context.fillRect(x, y, 34, 382);
+  context.fillStyle = "#92805a";
+  context.fillRect(x - 7, y, 48, 15);
+  context.fillRect(x - 7, y + 367, 48, 15);
+  context.fillStyle = "#38372e";
+  context.fillRect(x + 7, y + 20, 5, 345);
+  context.fillRect(x + 21, y + 20, 4, 345);
+  for (let mark = 0; mark < 5; mark += 1) {
+    line(x + 6, y + 70 + mark * 55, x + 28, y + 70 + mark * 55, "#c6aa6a66", 2);
+  }
+}
+
+function drawArch() {
+  context.beginPath();
+  context.moveTo(394, 351);
+  context.lineTo(394, 246);
+  context.arc(640, 246, 246, Math.PI, 0);
+  context.lineTo(886, 351);
+  context.strokeStyle = "#8d7950";
+  context.lineWidth = 12;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(411, 348);
+  context.lineTo(411, 247);
+  context.arc(640, 247, 229, Math.PI, 0);
+  context.lineTo(869, 348);
+  context.strokeStyle = "#c5a35f55";
+  context.lineWidth = 2;
+  context.stroke();
+
+  for (let i = 0; i < 11; i += 1) {
+    const angle = Math.PI + (i / 10) * Math.PI;
+    const x = 640 + Math.cos(angle) * 242;
+    const y = 247 + Math.sin(angle) * 242;
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle + Math.PI / 2);
+    roundedRect(-13, -7, 26, 14, 2, "#645a42", "#ad9360", 1);
+    context.restore();
+  }
+}
+
+function drawMechanism() {
+  const glow = context.createRadialGradient(640, 354, 10, 640, 354, 205);
+  glow.addColorStop(0, "#e5b75c39");
+  glow.addColorStop(1, "#e5b75c00");
+  context.fillStyle = glow;
+  context.fillRect(435, 149, 410, 410);
+
+  context.beginPath();
+  context.arc(640, 354, 155, 0, Math.PI * 2);
+  context.fillStyle = "#292c24";
+  context.fill();
+  context.strokeStyle = "#b5985d";
+  context.lineWidth = 5;
+  context.stroke();
+  context.beginPath();
+  context.arc(640, 354, 141, 0, Math.PI * 2);
+  context.strokeStyle = "#756744";
+  context.lineWidth = 2;
+  context.stroke();
+
+  for (let i = 0; i < 24; i += 1) {
+    const angle = (i / 24) * Math.PI * 2;
+    const x = 640 + Math.cos(angle) * 148;
+    const y = 354 + Math.sin(angle) * 148;
+    context.beginPath();
+    context.arc(x, y, 3, 0, Math.PI * 2);
+    context.fillStyle = i % 2 ? "#d2b873" : "#665b40";
+    context.fill();
+  }
+
+  drawGear(640, 354, 101, 16, "#947747", "#35372c");
+  drawGear(571, 294, 47, 12, "#77653f", "#34352c");
+  drawGear(709, 294, 47, 12, "#77653f", "#34352c");
+  drawGear(571, 414, 47, 12, "#77653f", "#34352c");
+  drawGear(709, 414, 47, 12, "#77653f", "#34352c");
+
+  context.beginPath();
+  context.arc(640, 354, 54, 0, Math.PI * 2);
+  context.fillStyle = "#20251f";
+  context.fill();
+  context.strokeStyle = "#d1b16d";
+  context.lineWidth = 3;
+  context.stroke();
+  context.fillStyle = "#e2cf9a";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = "bold 12px Georgia";
+  context.fillText("SOL", 640, 351);
+  context.fillStyle = "#9c8b62";
+  context.font = "10px Georgia";
+  context.fillText("XII", 640, 370);
+  line(640, 314, 640, 332, "#e5c474", 2);
+  line(604, 354, 622, 354, "#e5c474", 2);
+  line(658, 354, 676, 354, "#e5c474", 2);
+  line(640, 376, 640, 394, "#e5c474", 2);
+}
+
+function drawRoomDetails() {
+  context.fillStyle = "#c4a66a";
+  context.font = "bold 10px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "alphabetic";
+  context.fillText("WEST PASSAGE", 344, 397);
+  context.fillText("EAST PASSAGE", 936, 397);
+
+  context.strokeStyle = "#b89758";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(640, 532, 47, Math.PI, Math.PI * 2);
+  context.stroke();
+  context.beginPath();
+  context.arc(640, 532, 36, Math.PI, Math.PI * 2);
+  context.strokeStyle = "#786746";
+  context.stroke();
+  for (let i = 0; i < 7; i += 1) {
+    line(606 + i * 11, 531, 606 + i * 11, 539, "#c4a66a", 1);
+  }
+}
+
+function drawFooter() {
+  context.fillStyle = "#141a16";
+  context.fillRect(0, 631, W, 89);
+  line(0, 631, W, 631, "#947b4e", 2);
+
+  roundedRect(35, 649, 36, 36, 5, "#37352a", "#9b8150", 1);
+  context.fillStyle = colors.paleGold;
+  context.font = "bold 17px Georgia";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("?", 53, 668);
+  context.textAlign = "left";
+  context.fillStyle = colors.muted;
+  context.font = "bold 10px Arial";
+  context.fillText("CURRENT OBJECTIVE", 88, 660);
+  context.fillStyle = colors.text;
+  context.font = "15px Georgia";
+  context.fillText("Restore power to the central sun dial.", 88, 681);
+
+  line(535, 650, 535, 696, "#554d3c", 1);
+  context.fillStyle = colors.gold;
+  context.font = "bold 10px Arial";
+  context.fillText("MECHANISM POINTS", 562, 660);
+  context.fillStyle = colors.muted;
+  context.font = "12px Arial";
+  context.fillText("I   Gear      II   Dial      III   Seal", 562, 683);
+
+  roundedRect(1010, 652, 232, 39, 5, "#242a23", "#716141", 1);
+  context.fillStyle = colors.paleGold;
+  context.font = "bold 11px Arial";
+  context.textAlign = "center";
+  context.fillText("ANCIENT MECHANISM", 1126, 669);
+  context.fillStyle = colors.muted;
+  context.font = "9px Arial";
+  context.fillText("CHAMBER 01  ·  THE SUNKEN CLOCKWORK", 1126, 682);
+}
+
+context.lineJoin = "round";
+context.lineCap = "round";
+context.fillStyle = colors.ink;
+context.fillRect(0, 0, W, H);
+drawRoom();
+drawHeader();
+drawFooter();
