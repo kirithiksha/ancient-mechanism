@@ -27,19 +27,18 @@ const BLOCKER_LOCKOUT_DURATION = 1400;
 const PLAYER_RADIUS = 12;
 const BLOCKER_RADIUS = 15;
 const PLAYER_BLOCKER_COLLISION_DISTANCE = PLAYER_RADIUS + BLOCKER_RADIUS;
+const PLAYER_SPAWN = { x: 740, y: 520 };
 let currentLevel = 1;
 let timeRemaining = LEVEL_TWO_DURATION;
 let level2StartedAt = 0;
 let level2Expired = false;
 let level2Complete = false;
 let blockerLockoutUntil = 0;
-let blockedMechanismIndex = -1;
 let animationFrameId = null;
 let lastFrameAt = 0;
 let collisionFeedbackUntil = 0;
 const movementKeys = new Set();
-const player = { x: 740, y: 520, facing: -Math.PI / 2 };
-let lastSafePlayerPosition = { x: player.x, y: player.y };
+const player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, facing: -Math.PI / 2 };
 
 const BLOCKER_PATROLS = [
   { points: [[405, 350], [438, 350], [462, 362], [484, 373]], speed: 30, offset: 0 },
@@ -247,13 +246,6 @@ function drawMechanismNode(mechanism, index) {
   context.strokeStyle = activated ? "#b9f1cd" : available ? "#f5e4b7" : "#aaa083";
   context.lineWidth = 3;
   context.stroke();
-  if (currentLevel === 2 && index === blockedMechanismIndex && performance.now() < blockerLockoutUntil) {
-    context.beginPath();
-    context.arc(x, y, 29, 0, Math.PI * 2);
-    context.strokeStyle = "#e06d52";
-    context.lineWidth = 3;
-    context.stroke();
-  }
   context.fillStyle = activated ? "#eaffef" : available ? "#f5e4b7" : "#c2b89d";
   context.font = "bold 13px Georgia";
   context.textAlign = "center";
@@ -926,7 +918,7 @@ function updateAccessibleLabel() {
   const trainingHint = getTrainingHint();
   const stageDescription = currentLevel === 1
     ? "Level 1 training stage with no timer."
-    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. WASD moves the explorer. Moving blockers patrol the marked pathways; contact pauses interactions for 1.4 seconds without losing restored progress.`;
+    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision knocks the explorer back and pauses interactions for 1.4 seconds without losing restored progress.`;
   const lockout = performance.now() < blockerLockoutUntil
     ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
     : "";
@@ -953,14 +945,12 @@ function resetMechanisms() {
     if (typeof mechanism.position === "number") mechanism.position = 0;
   }
   selectedMechanism = 0;
-  blockedMechanismIndex = -1;
   blockerLockoutUntil = 0;
   collisionFeedbackUntil = 0;
   movementKeys.clear();
-  player.x = 740;
-  player.y = 520;
+  player.x = PLAYER_SPAWN.x;
+  player.y = PLAYER_SPAWN.y;
   player.facing = -Math.PI / 2;
-  lastSafePlayerPosition = { x: player.x, y: player.y };
 }
 
 function isWalkablePosition(x, y) {
@@ -999,17 +989,14 @@ function movePlayer(now, deltaSeconds) {
     Math.hypot(item.x - player.x, item.y - player.y) <= PLAYER_BLOCKER_COLLISION_DISTANCE
   );
   if (blocker) {
-    player.x = lastSafePlayerPosition.x;
-    player.y = lastSafePlayerPosition.y;
+    player.x = PLAYER_SPAWN.x;
+    player.y = PLAYER_SPAWN.y;
     movementKeys.clear();
     blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
     collisionFeedbackUntil = blockerLockoutUntil;
-    blockedMechanismIndex = -1;
     announce("Collision! A moving blocker hit the explorer. Knocked back; interactions paused for 1.4 seconds. Restored progress is safe.");
     return;
   }
-
-  lastSafePlayerPosition = { x: player.x, y: player.y };
 }
 
 function updateLevelTwoFrame(now) {
@@ -1022,7 +1009,6 @@ function updateLevelTwoFrame(now) {
     timeRemaining = 0;
     level2Expired = true;
     blockerLockoutUntil = 0;
-    blockedMechanismIndex = -1;
     render();
     announce("Time expired. Press R or use Retry Level 2 to try again.");
     return;
