@@ -24,7 +24,9 @@ const mechanisms = [
 let selectedMechanism = 0;
 const LEVEL_TWO_DURATION = 60;
 const BLOCKER_LOCKOUT_DURATION = 1400;
-const BLOCKER_CONTACT_RADIUS = 36;
+const PLAYER_RADIUS = 12;
+const BLOCKER_RADIUS = 15;
+const PLAYER_BLOCKER_COLLISION_DISTANCE = PLAYER_RADIUS + BLOCKER_RADIUS;
 let currentLevel = 1;
 let timeRemaining = LEVEL_TWO_DURATION;
 let level2StartedAt = 0;
@@ -33,6 +35,21 @@ let level2Complete = false;
 let blockerLockoutUntil = 0;
 let blockedMechanismIndex = -1;
 let animationFrameId = null;
+let lastFrameAt = 0;
+let collisionFeedbackUntil = 0;
+const movementKeys = new Set();
+const player = { x: 740, y: 520, facing: -Math.PI / 2 };
+let lastSafePlayerPosition = { x: player.x, y: player.y };
+
+const BLOCKER_PATROLS = [
+  { points: [[405, 350], [438, 350], [462, 362], [484, 373]], speed: 30, offset: 0 },
+  { points: [[875, 350], [842, 350], [818, 362], [796, 373]], speed: 30, offset: 40 },
+  {
+    points: [[505, 468], [548, 484], [590, 496], [628, 501], [652, 501], [690, 496], [732, 484], [775, 468]],
+    speed: 38,
+    offset: 95
+  }
+];
 
 const LEVEL_TWO_BUTTON = { x: 760, y: 650, width: 220, height: 45 };
 
@@ -62,14 +79,35 @@ function formatTime(seconds) {
 function getMovingBlockers(now) {
   if (currentLevel !== 2 || level2Expired || level2Complete) return [];
   const elapsed = (now - level2StartedAt) / 1000;
-  const speed = 0.65;
-  return [-Math.PI / 2, Math.PI / 2].map((phase) => {
-    const angle = phase + elapsed * speed;
-    return {
-      x: 640 + Math.cos(angle) * 150,
-      y: 354 + Math.sin(angle) * 145,
-      angle
-    };
+  return BLOCKER_PATROLS.map((patrol) => {
+    const segments = [];
+    let pathLength = 0;
+    for (let i = 1; i < patrol.points.length; i += 1) {
+      const start = patrol.points[i - 1];
+      const end = patrol.points[i];
+      const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
+      segments.push({ start, end, length });
+      pathLength += length;
+    }
+
+    const cycleLength = pathLength * 2;
+    const cyclePosition = (elapsed * patrol.speed + patrol.offset) % cycleLength;
+    const distance = cyclePosition <= pathLength ? cyclePosition : cycleLength - cyclePosition;
+    let traversed = 0;
+    for (const segment of segments) {
+      if (distance <= traversed + segment.length) {
+        const segmentProgress = (distance - traversed) / segment.length;
+        const x = segment.start[0] + (segment.end[0] - segment.start[0]) * segmentProgress;
+        const y = segment.start[1] + (segment.end[1] - segment.start[1]) * segmentProgress;
+        return {
+          x,
+          y,
+          angle: Math.atan2(segment.end[1] - segment.start[1], segment.end[0] - segment.start[0])
+        };
+      }
+      traversed += segment.length;
+    }
+    return { x: patrol.points[0][0], y: patrol.points[0][1], angle: 0 };
   });
 }
 
@@ -319,12 +357,17 @@ function drawRestoredRoute(points) {
 function drawBlockerTrack() {
   if (currentLevel !== 2 || level2Expired || level2Complete) return;
   context.save();
-  context.beginPath();
-  context.ellipse(640, 354, 150, 145, 0, 0, Math.PI * 2);
-  context.setLineDash([6, 9]);
-  context.strokeStyle = "#d36f4a88";
-  context.lineWidth = 3;
-  context.stroke();
+  for (const patrol of BLOCKER_PATROLS) {
+    context.beginPath();
+    context.moveTo(patrol.points[0][0], patrol.points[0][1]);
+    for (let i = 1; i < patrol.points.length; i += 1) {
+      context.lineTo(patrol.points[i][0], patrol.points[i][1]);
+    }
+    context.setLineDash([6, 9]);
+    context.strokeStyle = "#d36f4a88";
+    context.lineWidth = 3;
+    context.stroke();
+  }
   context.restore();
 }
 
@@ -339,7 +382,7 @@ function drawMovingBlockers() {
     context.beginPath();
     for (let point = 0; point < 12; point += 1) {
       const angle = (point / 12) * Math.PI * 2;
-      const radius = point % 2 === 0 ? 15 : 11;
+      const radius = point % 2 === 0 ? BLOCKER_RADIUS : BLOCKER_RADIUS * 0.73;
       const x = Math.cos(angle) * radius;
       const y = Math.sin(angle) * radius;
       if (point === 0) context.moveTo(x, y);
@@ -357,6 +400,52 @@ function drawMovingBlockers() {
     context.fill();
     context.restore();
   }
+}
+
+function drawPlayer() {
+  if (currentLevel !== 2) return;
+  const collided = performance.now() < collisionFeedbackUntil;
+  context.save();
+  context.translate(player.x, player.y);
+  context.rotate(player.facing);
+  context.beginPath();
+  context.ellipse(0, 9, 12, 5, 0, 0, Math.PI * 2);
+  context.fillStyle = "#090d0b99";
+  context.fill();
+  if (collided) {
+    context.beginPath();
+    context.arc(0, 0, 21, 0, Math.PI * 2);
+    context.fillStyle = "#e5533b44";
+    context.fill();
+    context.strokeStyle = "#ff9872";
+    context.lineWidth = 2;
+    context.stroke();
+  }
+  roundedRect(-7, -3, 14, 15, 4, "#4b8d85", "#c5e1ba", 2);
+  context.beginPath();
+  context.arc(0, -7, 5, 0, Math.PI * 2);
+  context.fillStyle = "#d8b27a";
+  context.fill();
+  context.strokeStyle = "#f0d7a1";
+  context.lineWidth = 1;
+  context.stroke();
+  line(0, -10, 0, -17, "#e5c779", 2);
+  context.beginPath();
+  context.arc(0, -18, 2, 0, Math.PI * 2);
+  context.fillStyle = "#f2df9e";
+  context.fill();
+  context.restore();
+}
+
+function drawCollisionAlert() {
+  if (performance.now() >= collisionFeedbackUntil) return;
+  roundedRect(490, 101, 300, 30, 5, "#542b25ee", "#ee8963", 2);
+  context.fillStyle = "#ffe1bf";
+  context.font = "bold 11px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("WARDEN COLLISION · CONTROLS PAUSED", 640, 116);
+  context.textAlign = "left";
 }
 
 function drawHeader() {
@@ -477,6 +566,8 @@ function drawRoom() {
   drawRoomDetails();
   mechanisms.forEach(drawMechanismNode);
   drawMovingBlockers();
+  drawPlayer();
+  drawCollisionAlert();
 }
 
 function drawPillar(x, y) {
@@ -770,7 +861,7 @@ function drawFooter() {
     context.fillText(
       currentLevel === 1
         ? "Arrows select · Enter/Space interact · no timer"
-        : "Arrows select · Enter/Space interact · 1-3 direct",
+        : "WASD move · Arrows select · Enter/Space · 1-3 direct",
       562,
       698
     );
@@ -817,7 +908,7 @@ function getTrainingHint() {
   }
   const nextMechanism = mechanisms.find((mechanism) => !mechanism.activated && canInteractWith(mechanism));
   if (nextMechanism) {
-    return `Avoid wardens; when clear, interact with ${nextMechanism.label} (${nextMechanism.id}).`;
+    return `WASD move. Avoid wardens; use ${nextMechanism.id} ${nextMechanism.label} when clear.`;
   }
   return "Avoid moving wardens and keep the pathways clear.";
 }
@@ -835,7 +926,7 @@ function updateAccessibleLabel() {
   const trainingHint = getTrainingHint();
   const stageDescription = currentLevel === 1
     ? "Level 1 training stage with no timer."
-    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. Moving blockers are active.`;
+    : `Level 2 timed stage. ${formatTime(timeRemaining)} remaining. WASD moves the explorer. Moving blockers patrol the marked pathways; contact pauses interactions for 1.4 seconds without losing restored progress.`;
   const lockout = performance.now() < blockerLockoutUntil
     ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
     : "";
@@ -864,6 +955,61 @@ function resetMechanisms() {
   selectedMechanism = 0;
   blockedMechanismIndex = -1;
   blockerLockoutUntil = 0;
+  collisionFeedbackUntil = 0;
+  movementKeys.clear();
+  player.x = 740;
+  player.y = 520;
+  player.facing = -Math.PI / 2;
+  lastSafePlayerPosition = { x: player.x, y: player.y };
+}
+
+function isWalkablePosition(x, y) {
+  const top = 330;
+  const bottom = 535;
+  if (y < top + PLAYER_RADIUS || y > bottom - PLAYER_RADIUS) return false;
+  const depth = (y - top) / (bottom - top);
+  const leftEdge = 425 + (238 - 425) * depth + PLAYER_RADIUS;
+  const rightEdge = 855 + (1042 - 855) * depth - PLAYER_RADIUS;
+  if (x < leftEdge || x > rightEdge) return false;
+  return Math.hypot(x - 640, y - 354) >= 166;
+}
+
+function movePlayer(now, deltaSeconds) {
+  if (now < blockerLockoutUntil) return;
+  let dx = 0;
+  let dy = 0;
+  if (movementKeys.has("a")) dx -= 1;
+  if (movementKeys.has("d")) dx += 1;
+  if (movementKeys.has("w")) dy -= 1;
+  if (movementKeys.has("s")) dy += 1;
+  if (dx !== 0 || dy !== 0) {
+    const length = Math.hypot(dx, dy);
+    dx /= length;
+    dy /= length;
+    const nextX = player.x + dx * 190 * deltaSeconds;
+    const nextY = player.y + dy * 190 * deltaSeconds;
+    if (isWalkablePosition(nextX, nextY)) {
+      player.x = nextX;
+      player.y = nextY;
+      player.facing = Math.atan2(dy, dx);
+    }
+  }
+
+  const blocker = getMovingBlockers(now).find((item) =>
+    Math.hypot(item.x - player.x, item.y - player.y) <= PLAYER_BLOCKER_COLLISION_DISTANCE
+  );
+  if (blocker) {
+    player.x = lastSafePlayerPosition.x;
+    player.y = lastSafePlayerPosition.y;
+    movementKeys.clear();
+    blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
+    collisionFeedbackUntil = blockerLockoutUntil;
+    blockedMechanismIndex = -1;
+    announce("Collision! A moving blocker hit the explorer. Knocked back; interactions paused for 1.4 seconds. Restored progress is safe.");
+    return;
+  }
+
+  lastSafePlayerPosition = { x: player.x, y: player.y };
 }
 
 function updateLevelTwoFrame(now) {
@@ -882,6 +1028,9 @@ function updateLevelTwoFrame(now) {
     return;
   }
 
+  const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), 0.05);
+  lastFrameAt = now;
+  movePlayer(now, deltaSeconds);
   render();
   animationFrameId = requestAnimationFrame(updateLevelTwoFrame);
 }
@@ -893,6 +1042,7 @@ function startLevelTwo() {
   currentLevel = 2;
   timeRemaining = LEVEL_TWO_DURATION;
   level2StartedAt = performance.now();
+  lastFrameAt = level2StartedAt;
   level2Expired = false;
   level2Complete = false;
   render();
@@ -905,6 +1055,7 @@ function retryLevelTwo() {
   resetMechanisms();
   timeRemaining = LEVEL_TWO_DURATION;
   level2StartedAt = performance.now();
+  lastFrameAt = level2StartedAt;
   level2Expired = false;
   level2Complete = false;
   render();
@@ -953,18 +1104,6 @@ function interactWithMechanism(index) {
     const wait = ((blockerLockoutUntil - now) / 1000).toFixed(1);
     announce(`Warden impact. Interactions return in ${wait} seconds; restored progress is safe.`);
     return;
-  }
-  if (currentLevel === 2) {
-    const blocker = getMovingBlockers(now).find((item) =>
-      Math.hypot(item.x - mechanism.x, item.y - mechanism.y) <= BLOCKER_CONTACT_RADIUS
-    );
-    if (blocker) {
-      blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
-      blockedMechanismIndex = index;
-      render();
-      announce("Warden impact. Interactions are paused for 1.4 seconds; restored progress is safe.");
-      return;
-    }
   }
 
   if (mechanism.type === "seal") {
