@@ -123,16 +123,32 @@ function drawBlockedPassage(x, y, width, height, label) {
   context.rect(x + 7, y + 7, width - 14, height - 14);
   context.clip();
   for (let i = -height; i < width; i += 34) {
-    line(x + i, y + height - 9, x + i + height, y + 9, "#746b54", 8);
+    line(x + i, y + height - 9, x + i + height, y + 9, "#625a45", 8);
     line(x + i + 5, y + height - 9, x + i + height + 5, y + 9, "#393a30", 3);
   }
   context.restore();
-  roundedRect(x + width / 2 - 48, y + height / 2 - 12, 96, 24, 4, "#211f19", "#9d7943", 1);
-  context.fillStyle = "#d6b66e";
+  const centerX = x + width / 2;
+  const lockY = y + 34;
+  context.beginPath();
+  context.arc(centerX, lockY, 8, Math.PI, 0);
+  context.lineTo(centerX + 8, lockY + 5);
+  context.moveTo(centerX - 8, lockY);
+  context.lineTo(centerX - 8, lockY + 5);
+  context.strokeStyle = "#d0ad67";
+  context.lineWidth = 3;
+  context.stroke();
+  roundedRect(centerX - 11, lockY + 3, 22, 17, 3, "#a78349", "#e0c27e", 1);
+  context.beginPath();
+  context.arc(centerX, lockY + 9, 2, 0, Math.PI * 2);
+  context.fillStyle = "#30291b";
+  context.fill();
+  context.fillRect(centerX - 1, lockY + 10, 2, 4);
+  roundedRect(x + width / 2 - 48, y + height - 28, 96, 22, 4, "#211f19", "#9d7943", 1);
+  context.fillStyle = "#e0c27e";
   context.font = "bold 10px Arial";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(label, x + width / 2, y + height / 2);
+  context.fillText(label, centerX, y + height - 17);
 }
 
 function drawHeader() {
@@ -224,6 +240,8 @@ function drawRoom() {
     line(640, 333, x, 551, "#d0b77a18", 1);
   }
 
+  drawTempleReliefs();
+  drawMechanicalPathways();
   drawPillar(244, 145);
   drawPillar(1018, 145);
   drawArch();
@@ -245,8 +263,84 @@ function drawPillar(x, y) {
   context.fillStyle = "#38372e";
   context.fillRect(x + 7, y + 20, 5, 345);
   context.fillRect(x + 21, y + 20, 4, 345);
+  line(x - 4, y + 21, x + 37, y + 21, "#c6aa6a88", 2);
+  line(x - 4, y + 360, x + 37, y + 360, "#c6aa6a88", 2);
   for (let mark = 0; mark < 5; mark += 1) {
     line(x + 6, y + 70 + mark * 55, x + 28, y + 70 + mark * 55, "#c6aa6a66", 2);
+  }
+  for (let mark = 0; mark < 2; mark += 1) {
+    const cy = y + 112 + mark * 140;
+    context.beginPath();
+    context.arc(x + 17, cy, 7, 0, Math.PI * 2);
+    context.strokeStyle = "#c6aa6a88";
+    context.lineWidth = 1;
+    context.stroke();
+    line(x + 12, cy, x + 22, cy, "#c6aa6a88", 1);
+    line(x + 17, cy - 5, x + 17, cy + 5, "#c6aa6a88", 1);
+  }
+}
+
+function drawTempleReliefs() {
+  for (const x of [82, 1128]) {
+    roundedRect(x, 227, 70, 190, 4, "#252a24", "#655b43", 2);
+    roundedRect(x + 7, 235, 56, 174, 3, "#30342b", "#494536", 1);
+    line(x + 14, 249, x + 56, 249, "#8c774d", 2);
+    line(x + 14, 395, x + 56, 395, "#8c774d", 2);
+    for (let mark = 0; mark < 3; mark += 1) {
+      const cy = 280 + mark * 42;
+      context.beginPath();
+      context.arc(x + 35, cy, 10, 0, Math.PI * 2);
+      context.strokeStyle = "#aa8f57";
+      context.lineWidth = 1;
+      context.stroke();
+      context.beginPath();
+      context.moveTo(x + 35, cy - 7);
+      context.lineTo(x + 39, cy);
+      context.lineTo(x + 35, cy + 7);
+      context.lineTo(x + 31, cy);
+      context.closePath();
+      context.stroke();
+      context.beginPath();
+      context.arc(x + 35, cy, 2, 0, Math.PI * 2);
+      context.fillStyle = "#c5a35f";
+      context.fill();
+    }
+  }
+}
+
+function drawMechanicalPathways() {
+  const tracks = [
+    [[405, 350], [438, 350], [462, 362], [484, 373]],
+    [[875, 350], [842, 350], [818, 362], [796, 373]],
+    [[505, 468], [548, 484], [590, 496], [628, 501]],
+    [[775, 468], [732, 484], [690, 496], [652, 501]]
+  ];
+
+  for (const points of tracks) {
+    context.beginPath();
+    context.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i += 1) {
+      context.lineTo(points[i][0], points[i][1]);
+    }
+    context.strokeStyle = "#252820";
+    context.lineWidth = 12;
+    context.stroke();
+    context.strokeStyle = "#a58b56";
+    context.lineWidth = 2;
+    context.stroke();
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const [x1, y1] = points[i];
+      const [x2, y2] = points[i + 1];
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      const nx = ((y2 - y1) / length) * 5;
+      const ny = (-(x2 - x1) / length) * 5;
+      for (let step = 9; step < length - 4; step += 18) {
+        const ratio = step / length;
+        const cx = x1 + (x2 - x1) * ratio;
+        const cy = y1 + (y2 - y1) * ratio;
+        line(cx - nx, cy - ny, cx + nx, cy + ny, "#d0b77a99", 2);
+      }
+    }
   }
 }
 
