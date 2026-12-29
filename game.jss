@@ -118,10 +118,15 @@ function drawBlockedPassage(x, y, width, height, label) {
   roundedRect(x, y, width, height, 5, "#171b18", "#776848", 2);
   context.fillStyle = "#292a23";
   context.fillRect(x + 7, y + 7, width - 14, height - 14);
+  context.save();
+  context.beginPath();
+  context.rect(x + 7, y + 7, width - 14, height - 14);
+  context.clip();
   for (let i = -height; i < width; i += 34) {
     line(x + i, y + height - 9, x + i + height, y + 9, "#746b54", 8);
     line(x + i + 5, y + height - 9, x + i + height + 5, y + 9, "#393a30", 3);
   }
+  context.restore();
   roundedRect(x + width / 2 - 48, y + height / 2 - 12, 96, 24, 4, "#211f19", "#9d7943", 1);
   context.fillStyle = "#d6b66e";
   context.font = "bold 10px Arial";
