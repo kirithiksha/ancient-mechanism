@@ -27,6 +27,11 @@ function canInteractWith(mechanism) {
   return mechanism.type !== "seal" || (mechanisms[0].activated && mechanisms[1].activated);
 }
 
+function getRestorationProgress() {
+  const completed = mechanisms.filter((mechanism) => mechanism.activated).length;
+  return { completed, remaining: mechanisms.length - completed };
+}
+
 function mechanismStatus(mechanism) {
   if (mechanism.activated) return "RESTORED";
   if (mechanism.type === "seal") {
@@ -272,8 +277,8 @@ function drawRestoredRoute(points) {
 }
 
 function drawHeader() {
-  const restoredCount = mechanisms.filter((mechanism) => mechanism.activated).length;
-  const progress = (restoredCount / mechanisms.length) * 100;
+  const { completed, remaining } = getRestorationProgress();
+  const progress = (completed / mechanisms.length) * 100;
   context.fillStyle = "#141a16";
   context.fillRect(0, 0, W, 91);
   line(0, 90, W, 90, "#947b4e", 2);
@@ -288,12 +293,12 @@ function drawHeader() {
 
   line(356, 22, 356, 69, "#554d3c", 1);
   drawStat(390, "LEVEL", "01", 92);
-  drawStat(538, "SCORE", String(restoredCount * 100).padStart(4, "0"), 118);
+  drawStat(538, "SCORE", String(completed * 100).padStart(4, "0"), 118);
   drawStat(714, "TIME", "04:32", 106);
 
   context.fillStyle = colors.muted;
   context.font = "bold 10px Arial";
-  context.fillText("MECHANISMS RESTORED", 900, 31);
+  context.fillText("RESTORATION STATUS", 900, 31);
   roundedRect(900, 42, 320, 13, 6, "#35382e", "#6f6349", 1);
   if (progress > 0) {
     roundedRect(902, 44, 316 * progress / 100, 9, 4, "#83bd91");
@@ -305,7 +310,7 @@ function drawHeader() {
   context.textAlign = "left";
   context.fillStyle = colors.muted;
   context.font = "10px Arial";
-  context.fillText("RESTORE ALL THREE MECHANISMS", 900, 72);
+  context.fillText(`${completed} COMPLETED  ·  ${remaining} REMAINING`, 900, 72);
 }
 
 function drawStat(x, label, value, valueOffset) {
@@ -627,7 +632,7 @@ function drawRoomDetails() {
 }
 
 function drawFooter() {
-  const restoredCount = mechanisms.filter((mechanism) => mechanism.activated).length;
+  const { completed, remaining } = getRestorationProgress();
   context.fillStyle = "#141a16";
   context.fillRect(0, 631, W, 89);
   line(0, 631, W, 631, "#947b4e", 2);
@@ -643,8 +648,8 @@ function drawFooter() {
   context.font = "bold 10px Arial";
   context.fillText("CURRENT OBJECTIVE", 88, 660);
   context.fillStyle = colors.text;
-  context.font = "14px Georgia";
-  context.fillText(`Align the gear and dial, then release the seal. ${restoredCount}/3 restored.`, 88, 681);
+  context.font = "12px Georgia";
+  context.fillText(`Restore gear, dial, seal: ${completed} complete · ${remaining} remaining.`, 88, 681);
 
   line(535, 650, 535, 696, "#554d3c", 1);
   context.fillStyle = colors.gold;
@@ -669,14 +674,14 @@ function announce(message) {
 }
 
 function updateAccessibleLabel() {
-  const restored = mechanisms.filter((mechanism) => mechanism.activated).length;
+  const { completed, remaining } = getRestorationProgress();
   const details = mechanisms
     .map((mechanism) => `${mechanism.label}: ${mechanismStatus(mechanism).toLowerCase()}`)
     .join(". ");
   const paths = `West Passage ${mechanisms[0].activated ? "open" : "locked"}. East Passage ${mechanisms[1].activated ? "open" : "locked"}. Final exit ${mechanisms[2].activated ? "open" : "sealed"}.`;
   canvas.setAttribute(
     "aria-label",
-    `Ancient Mechanism restoration puzzle. ${restored} of ${mechanisms.length} mechanisms restored. ${details}. ${paths} Focus and use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
+    `Ancient Mechanism restoration puzzle. ${completed} mechanisms completed, ${remaining} remaining. ${details}. ${paths} Focus and use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
   );
 }
 
@@ -707,7 +712,8 @@ function interactWithMechanism(index) {
   if (mechanism.type === "seal") {
     mechanism.activated = true;
     render();
-    announce("Release Seal restored. The final exit is open. All three mechanisms are complete.");
+    const { completed, remaining } = getRestorationProgress();
+    announce(`Release Seal restored. The final exit is open. ${completed} complete, ${remaining} remaining.`);
     return;
   }
 
@@ -716,12 +722,12 @@ function interactWithMechanism(index) {
     mechanism.activated = true;
   }
   render();
-  const restored = mechanisms.filter((item) => item.activated).length;
+  const { completed, remaining } = getRestorationProgress();
   if (mechanism.activated) {
     const unlockedArea = mechanism.type === "gear"
       ? " West Passage unlocked."
       : " East Passage unlocked.";
-    announce(`${mechanism.label} aligned at mark ${mechanism.position + 1}. Restoration successful.${unlockedArea} ${restored} of ${mechanisms.length} mechanisms restored.`);
+    announce(`${mechanism.label} aligned at mark ${mechanism.position + 1}. Restoration successful.${unlockedArea} ${completed} complete, ${remaining} remaining.`);
   } else {
     announce(`${mechanism.label} moved to mark ${mechanism.position + 1} of 4. Align it to mark ${mechanism.target + 1}.`);
   }
