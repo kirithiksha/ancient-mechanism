@@ -284,13 +284,13 @@ function drawMechanismNode(mechanism, index) {
   context.textBaseline = "middle";
   context.fillText(activated ? "✓" : id, x, y + 1);
 
-  roundedRect(x - 72, y + 23, 144, 34, 4, "#191e19ee", activated ? "#6ca880" : "#92794c", 1);
+  roundedRect(x - 88, y + 23, 176, 38, 4, "#191e19ee", activated ? "#6ca880" : "#92794c", 1);
   context.fillStyle = colors.text;
-  context.font = "bold 10px Arial";
-  context.fillText(label, x, y + 35);
+  context.font = "bold 12px Arial";
+  context.fillText(label, x, y + 37);
   context.fillStyle = activated ? "#9de0b5" : available ? "#e0bc70" : "#b3a98d";
-  context.font = "bold 9px Arial";
-  context.fillText(mechanismStatus(mechanism), x, y + 49);
+  context.font = "bold 11px Arial";
+  context.fillText(mechanismStatus(mechanism), x, y + 53);
 }
 
 function drawBlockedPassage(x, y, width, height, label, unlocked) {
@@ -501,25 +501,25 @@ function drawHeader() {
   drawStat(714, timeLabel, timeValue, 106);
 
   context.fillStyle = colors.muted;
-  context.font = "bold 10px Arial";
+  context.font = "bold 12px Arial";
   context.fillText("RESTORATION STATUS", 900, 31);
-  roundedRect(900, 42, 320, 13, 6, "#35382e", "#6f6349", 1);
+  roundedRect(900, 42, 320, 15, 7, "#35382e", "#6f6349", 1);
   if (progress > 0) {
-    roundedRect(902, 44, 316 * progress / 100, 9, 4, "#83bd91");
+    roundedRect(902, 44, 316 * progress / 100, 11, 5, "#83bd91");
   }
   context.fillStyle = colors.paleGold;
-  context.font = "bold 11px Arial";
+  context.font = "bold 12px Arial";
   context.textAlign = "right";
   context.fillText(`${Math.round(progress)}%`, 1220, 72);
   context.textAlign = "left";
   context.fillStyle = colors.muted;
-  context.font = "10px Arial";
+  context.font = "12px Arial";
   context.fillText(`${completed} COMPLETED  ·  ${remaining} REMAINING`, 900, 72);
 }
 
 function drawStat(x, label, value, valueOffset) {
   context.fillStyle = colors.muted;
-  context.font = "bold 10px Arial";
+  context.font = "bold 12px Arial";
   context.textAlign = "left";
   context.fillText(label, x, 32);
   context.fillStyle = colors.paleGold;
@@ -854,17 +854,17 @@ function drawFooter() {
   context.fillText("?", 53, 668);
   context.textAlign = "left";
   context.fillStyle = colors.muted;
-  context.font = "bold 10px Arial";
+  context.font = "bold 12px Arial";
   context.fillText("CURRENT OBJECTIVE", 88, 660);
   context.fillStyle = colors.text;
-  context.font = "12px Georgia";
+  context.font = "14px Georgia";
   context.fillText(`Restore gear, dial, seal: ${completed} complete · ${remaining} remaining.`, 88, 681);
 
   line(535, 650, 535, 710, "#554d3c", 1);
   const showContinue = currentLevel === 1 && completed === mechanisms.length;
   const showRetry = currentLevel === 2 && level2Expired;
   context.fillStyle = colors.gold;
-  context.font = "bold 10px Arial";
+  context.font = "bold 12px Arial";
   if (showContinue) {
     context.fillText("TRAINING COMPLETE", 562, 660);
     drawFooterAction("CONTINUE TO LEVEL 2", "ENTER TO BEGIN · 60 SECONDS");
@@ -874,15 +874,15 @@ function drawFooter() {
   } else if (level2Complete) {
     context.fillText("LEVEL 2 COMPLETE", 562, 660);
     context.fillStyle = colors.text;
-    context.font = "10px Arial";
+    context.font = "11px Arial";
     context.fillText("All mechanisms restored; all pathways open.", 562, 680);
   } else {
     context.fillText(currentLevel === 1 ? "TRAINING GUIDE" : "LEVEL 2 · MOVING WARDENS", 562, 660);
     context.fillStyle = colors.text;
-    context.font = "10px Arial";
+    context.font = "12px Arial";
     context.fillText(trainingHint, 562, 680);
     context.fillStyle = colors.muted;
-    context.font = "9px Arial";
+    context.font = "10px Arial";
     context.fillText(
       currentLevel === 1
         ? "Arrows select · Enter/Space interact · no timer"
@@ -898,7 +898,7 @@ function drawFooter() {
   context.textAlign = "center";
   context.fillText("ANCIENT MECHANISM", 1126, 669);
   context.fillStyle = colors.muted;
-  context.font = "9px Arial";
+  context.font = "10px Arial";
   context.fillText("CHAMBER 01  ·  THE SUNKEN CLOCKWORK", 1126, 682);
 }
 
@@ -947,6 +947,7 @@ function updateAccessibleLabel() {
   const details = mechanisms
     .map((mechanism) => `${mechanism.label}: ${mechanismStatus(mechanism).toLowerCase()}`)
     .join(". ");
+  const selected = mechanisms[selectedMechanism];
   const paths = `West Passage ${mechanisms[0].activated ? "open" : "locked"}. East Passage ${mechanisms[1].activated ? "open" : "locked"}. Final exit ${mechanisms[2].activated ? "open" : "sealed"}.`;
   const trainingHint = getTrainingHint();
   const stageDescription = currentLevel === 1
@@ -955,7 +956,7 @@ function updateAccessibleLabel() {
   const lockout = performance.now() < blockerLockoutUntil
     ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
     : "";
-  const label = `Ancient Mechanism ${stageDescription} ${completed} mechanisms completed, ${remaining} remaining. ${details}. ${paths} Training hint: ${trainingHint}${lockout} Controls: use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`;
+  const label = `Ancient Mechanism. ${stageDescription} Restoration progress: ${completed} of ${mechanisms.length} complete, ${remaining} remaining. Mechanism status: ${details}. Selected: ${selected.label}, ${mechanismStatus(selected).toLowerCase()}. ${paths} Training hint: ${trainingHint}${lockout} Controls: use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`;
   if (canvas.getAttribute("aria-label") !== label) {
     canvas.setAttribute("aria-label", label);
   }
