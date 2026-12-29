@@ -189,7 +189,7 @@ function drawPositionMarker(cx, cy, radius, position, color, filled) {
     context.lineTo(x, y + 5);
     context.lineTo(x - 5, y);
     context.closePath();
-    context.fillStyle = "#272a23";
+    context.fillStyle = colors.deep;
     context.fill();
     context.strokeStyle = color;
     context.lineWidth = 2;
@@ -213,20 +213,20 @@ function drawGear(cx, cy, radius, teeth, color, centerColor, rotation, markerCol
   context.closePath();
   context.fillStyle = color;
   context.fill();
-  context.strokeStyle = "#e3c47e";
+  context.strokeStyle = colors.paleGold;
   context.lineWidth = 2;
   context.stroke();
 
   context.beginPath();
   context.arc(0, 0, radius * 0.67, 0, Math.PI * 2);
-  context.strokeStyle = "#473b28";
+  context.strokeStyle = colors.stone;
   context.lineWidth = 4;
   context.stroke();
   context.beginPath();
   context.arc(0, 0, radius * 0.5, 0, Math.PI * 2);
-  context.fillStyle = centerColor || "#4c4738";
+  context.fillStyle = centerColor || colors.stone;
   context.fill();
-  context.strokeStyle = "#d2b673";
+  context.strokeStyle = colors.gold;
   context.lineWidth = 2;
   context.stroke();
 
@@ -237,7 +237,7 @@ function drawGear(cx, cy, radius, teeth, color, centerColor, rotation, markerCol
       Math.sin(angle) * radius * 0.18,
       Math.cos(angle) * radius * 0.45,
       Math.sin(angle) * radius * 0.45,
-      "#c3a45f",
+      colors.gold,
       3
     );
   }
@@ -257,12 +257,12 @@ function drawMechanismNode(mechanism, index) {
   const { x, y, id, label, activated } = mechanism;
   const available = canInteractWith(mechanism);
   const accent = activated ? colors.restored : available ? "#dfb965" : "#92866a";
-  const darkAccent = activated ? "#274e3e" : available ? "#55442a" : "#39372e";
+  const darkAccent = activated ? colors.teal : available ? "#55442a" : "#39372e";
 
   if (index === selectedMechanism) {
     context.beginPath();
     context.arc(x, y, 25, 0, Math.PI * 2);
-    context.strokeStyle = activated ? "#a5ebc3" : "#f1d58e";
+    context.strokeStyle = activated ? colors.paleGold : "#f1d58e";
     context.lineWidth = 2;
     context.stroke();
   }
@@ -272,7 +272,7 @@ function drawMechanismNode(mechanism, index) {
   context.shadowBlur = activated ? 20 : 12;
   context.beginPath();
   context.arc(x, y, 17, 0, Math.PI * 2);
-  context.fillStyle = activated ? "#6ec596" : "#d8b15f";
+  context.fillStyle = activated ? colors.restored : "#d8b15f";
   if (!available) context.fillStyle = "#756b51";
   context.fill();
   context.restore();
@@ -281,20 +281,20 @@ function drawMechanismNode(mechanism, index) {
   context.arc(x, y, 17, 0, Math.PI * 2);
   context.fillStyle = darkAccent;
   context.fill();
-  context.strokeStyle = activated ? "#b9f1cd" : available ? "#f5e4b7" : "#aaa083";
+  context.strokeStyle = activated ? colors.paleGold : available ? "#f5e4b7" : "#aaa083";
   context.lineWidth = 3;
   context.stroke();
-  context.fillStyle = activated ? "#eaffef" : available ? "#f5e4b7" : "#c2b89d";
+  context.fillStyle = activated ? colors.text : available ? "#f5e4b7" : "#c2b89d";
   context.font = "bold 13px Georgia";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(activated ? "✓" : id, x, y + 1);
 
-  roundedRect(x - 88, y + 23, 176, 38, 4, "#191e19ee", activated ? "#6ca880" : "#92794c", 1);
+  roundedRect(x - 88, y + 23, 176, 38, 4, `${colors.panel}ee`, activated ? colors.restoredGlow : colors.gold, 1);
   context.fillStyle = colors.text;
   context.font = "bold 12px Arial";
   context.fillText(label, x, y + 37);
-  context.fillStyle = activated ? "#9de0b5" : available ? "#e0bc70" : "#b3a98d";
+  context.fillStyle = activated ? colors.restoredGlow : available ? "#e0bc70" : colors.muted;
   context.font = "bold 11px Arial";
   context.fillText(mechanismStatus(mechanism), x, y + 53);
 }
@@ -536,9 +536,9 @@ function drawStat(x, label, value, valueOffset) {
 
 function drawRoom() {
   const wall = context.createLinearGradient(0, 92, 0, 630);
-  wall.addColorStop(0, "#363b31");
-  wall.addColorStop(0.55, "#4a4638");
-  wall.addColorStop(1, "#262b25");
+  wall.addColorStop(0, colors.deep);
+  wall.addColorStop(0.55, colors.stone);
+  wall.addColorStop(1, colors.ink);
   context.fillStyle = wall;
   context.fillRect(0, 92, W, 538);
 
@@ -556,9 +556,9 @@ function drawRoom() {
   context.fillStyle = vignette;
   context.fillRect(0, 92, W, 538);
 
-  roundedRect(192, 119, 896, 447, 11, "#272a23", "#988359", 3);
-  roundedRect(205, 132, 870, 421, 7, null, "#4c493b", 2);
-  context.fillStyle = "#474334";
+  roundedRect(192, 119, 896, 447, 11, colors.deep, colors.gold, 3);
+  roundedRect(205, 132, 870, 421, 7, null, colors.stoneLight, 2);
+  context.fillStyle = colors.stone;
   context.beginPath();
   context.moveTo(238, 535);
   context.lineTo(1042, 535);
@@ -566,7 +566,7 @@ function drawRoom() {
   context.lineTo(425, 330);
   context.closePath();
   context.fill();
-  context.strokeStyle = "#a58b56";
+  context.strokeStyle = colors.gold;
   context.lineWidth = 3;
   context.stroke();
 
@@ -602,12 +602,12 @@ function drawRoom() {
 }
 
 function drawPillar(x, y) {
-  context.fillStyle = "#696047";
+  context.fillStyle = colors.stoneLight;
   context.fillRect(x, y, 34, 382);
-  context.fillStyle = "#92805a";
+  context.fillStyle = colors.gold;
   context.fillRect(x - 7, y, 48, 15);
   context.fillRect(x - 7, y + 367, 48, 15);
-  context.fillStyle = "#38372e";
+  context.fillStyle = colors.deep;
   context.fillRect(x + 7, y + 20, 5, 345);
   context.fillRect(x + 21, y + 20, 4, 345);
   line(x - 4, y + 21, x + 37, y + 21, "#c6aa6a88", 2);
@@ -669,10 +669,10 @@ function drawMechanicalPathways() {
     for (let i = 1; i < points.length; i += 1) {
       context.lineTo(points[i][0], points[i][1]);
     }
-    context.strokeStyle = "#252820";
+    context.strokeStyle = colors.deep;
     context.lineWidth = 12;
     context.stroke();
-    context.strokeStyle = "#a58b56";
+    context.strokeStyle = colors.gold;
     context.lineWidth = 2;
     context.stroke();
     for (let i = 0; i < points.length - 1; i += 1) {
@@ -697,7 +697,7 @@ function drawArch() {
   context.lineTo(450, 337);
   context.arc(640, 337, 190, Math.PI, 0);
   context.lineTo(830, 351);
-  context.strokeStyle = "#8d7950";
+  context.strokeStyle = colors.stoneLight;
   context.lineWidth = 12;
   context.stroke();
   context.beginPath();
@@ -730,14 +730,14 @@ function drawMechanism() {
 
   context.beginPath();
   context.arc(640, 354, 155, 0, Math.PI * 2);
-  context.fillStyle = "#292c24";
+  context.fillStyle = colors.deep;
   context.fill();
-  context.strokeStyle = "#b5985d";
+  context.strokeStyle = colors.gold;
   context.lineWidth = 5;
   context.stroke();
   context.beginPath();
   context.arc(640, 354, 141, 0, Math.PI * 2);
-  context.strokeStyle = "#756744";
+  context.strokeStyle = colors.stoneLight;
   context.lineWidth = 2;
   context.stroke();
 
@@ -747,24 +747,24 @@ function drawMechanism() {
     const y = 354 + Math.sin(angle) * 148;
     context.beginPath();
     context.arc(x, y, 3, 0, Math.PI * 2);
-    context.fillStyle = i % 2 ? "#d2b873" : "#665b40";
+    context.fillStyle = i % 2 ? colors.paleGold : colors.stoneLight;
     context.fill();
   }
 
-  drawGear(640, 354, 101, 16, "#947747", "#35372c");
+  drawGear(640, 354, 101, 16, colors.stoneLight, colors.deep);
   drawGear(
     571,
     294,
     47,
     12,
-    "#77653f",
-    "#34352c",
+    colors.stoneLight,
+    colors.deep,
     mechanisms[0].position * Math.PI / 2,
-    mechanisms[0].activated ? "#86d9ad" : "#dfb965"
+    mechanisms[0].activated ? colors.restored : "#dfb965"
   );
-  drawGear(709, 294, 47, 12, "#77653f", "#34352c");
-  drawGear(571, 414, 47, 12, "#77653f", "#34352c");
-  drawGear(709, 414, 47, 12, "#77653f", "#34352c");
+  drawGear(709, 294, 47, 12, colors.stoneLight, colors.deep);
+  drawGear(571, 414, 47, 12, colors.stoneLight, colors.deep);
+  drawGear(709, 414, 47, 12, colors.stoneLight, colors.deep);
   drawPositionMarker(571, 294, 43, mechanisms[0].target, "#f1d58e", false);
 
   context.beginPath();
@@ -792,7 +792,7 @@ function drawMechanism() {
     354,
     33,
     mechanisms[1].position,
-    mechanisms[1].activated ? "#86d9ad" : "#dfb965",
+    mechanisms[1].activated ? colors.restored : "#dfb965",
     true
   );
 }
@@ -812,11 +812,11 @@ function drawRoomDetails() {
     context.closePath();
     context.fillStyle = "#315342";
     context.fill();
-    context.strokeStyle = "#8bd4a3";
+    context.strokeStyle = colors.restoredGlow;
     context.lineWidth = 2;
     context.stroke();
     context.save();
-    context.shadowColor = "#8bd4a3";
+    context.shadowColor = colors.restoredGlow;
     context.shadowBlur = 14;
     line(624, 585, 640, 565, "#c0e0a9", 2);
     line(656, 585, 640, 565, "#c0e0a9", 2);
