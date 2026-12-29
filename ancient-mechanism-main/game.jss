@@ -930,7 +930,7 @@ function updateAccessibleLabel() {
   const trainingHint = getTrainingHint();
   const stageDescription = currentLevel === 1
     ? "Level 1 training stage with no timer."
-    : "Level 2 relaxed stage with no timer. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision knocks the explorer back and pauses interactions for 1.4 seconds without losing restored progress.";
+    : "Level 2 relaxed stage with no timer. WASD moves the explorer along the chamber floor. Moving blockers patrol marked routes; player collision returns the explorer to spawn and pauses interactions for 1.4 seconds without losing restored progress.";
   const lockout = performance.now() < blockerLockoutUntil
     ? ` Interactions locked for ${((blockerLockoutUntil - performance.now()) / 1000).toFixed(1)} seconds.`
     : "";
@@ -1015,7 +1015,7 @@ function movePlayer(now, deltaSeconds) {
       resetPlayerToSpawn();
       blockerLockoutUntil = now + BLOCKER_LOCKOUT_DURATION;
       collisionFeedbackUntil = blockerLockoutUntil;
-      announce("Collision! A moving blocker hit the explorer. Knocked back; interactions paused for 1.4 seconds. Restored progress is safe.");
+      announce("Collision! A moving blocker hit the explorer. Returned to spawn; interactions paused for 1.4 seconds. Restored progress is safe.");
       return;
     }
   }
