@@ -564,7 +564,7 @@ function drawFooter() {
   context.fillText("CURRENT OBJECTIVE", 88, 660);
   context.fillStyle = colors.text;
   context.font = "14px Georgia";
-  context.fillText(`Restore all three chamber mechanisms. ${restoredCount}/3 complete.`, 88, 681);
+  context.fillText(`Align the gear and dial, then release the seal. ${restoredCount}/3 restored.`, 88, 681);
 
   line(535, 650, 535, 696, "#554d3c", 1);
   context.fillStyle = colors.gold;
@@ -572,7 +572,7 @@ function drawFooter() {
   context.fillText("NODE CONTROLS", 562, 660);
   context.fillStyle = colors.muted;
   context.font = "11px Arial";
-  context.fillText("Click a node or press 1, 2, 3 to restore", 562, 683);
+  context.fillText("Click / press 1-3: align, then release", 562, 683);
 
   roundedRect(1010, 652, 232, 39, 5, "#242a23", "#716141", 1);
   context.fillStyle = colors.paleGold;
@@ -591,11 +591,11 @@ function announce(message) {
 function updateAccessibleLabel() {
   const restored = mechanisms.filter((mechanism) => mechanism.activated).length;
   const details = mechanisms
-    .map((mechanism) => `${mechanism.label}: ${mechanism.activated ? "restored" : "needs restoration"}`)
+    .map((mechanism) => `${mechanism.label}: ${mechanismStatus(mechanism).toLowerCase()}`)
     .join(". ");
   canvas.setAttribute(
     "aria-label",
-    `Ancient Mechanism interactive temple chamber. ${restored} of ${mechanisms.length} mechanisms restored. ${details}. Focus and use arrow keys to select a mechanism, then press Enter or Space to toggle it. Press 1, 2, or 3 to toggle a mechanism directly.`
+    `Ancient Mechanism restoration puzzle. ${restored} of ${mechanisms.length} mechanisms restored. ${details}. Focus and use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
   );
 }
 
@@ -610,14 +610,37 @@ function render() {
   updateAccessibleLabel();
 }
 
-function toggleMechanism(index) {
+function interactWithMechanism(index) {
   const mechanism = mechanisms[index];
-  mechanism.activated = !mechanism.activated;
   selectedMechanism = index;
+  if (mechanism.activated) {
+    announce(`${mechanism.label} is already restored.`);
+    return;
+  }
+  if (!canInteractWith(mechanism)) {
+    render();
+    announce("Release Seal is locked. Align the Turn Gear and Set Dial first.");
+    return;
+  }
+
+  if (mechanism.type === "seal") {
+    mechanism.activated = true;
+    render();
+    announce("Release Seal restored. All three mechanisms are complete.");
+    return;
+  }
+
+  mechanism.position = (mechanism.position + 1) % 4;
+  if (mechanism.position === mechanism.target) {
+    mechanism.activated = true;
+  }
   render();
-  const state = mechanism.activated ? "restored" : "needs restoration";
   const restored = mechanisms.filter((item) => item.activated).length;
-  announce(`${mechanism.label} ${state}. ${restored} of ${mechanisms.length} mechanisms restored.`);
+  if (mechanism.activated) {
+    announce(`${mechanism.label} aligned at mark ${mechanism.position + 1}. Restoration successful. ${restored} of ${mechanisms.length} mechanisms restored.`);
+  } else {
+    announce(`${mechanism.label} moved to mark ${mechanism.position + 1} of 4. Align it to mark ${mechanism.target + 1}.`);
+  }
 }
 
 function mechanismAtPointer(event) {
@@ -632,12 +655,16 @@ canvas.addEventListener("pointerdown", (event) => {
   const index = mechanismAtPointer(event);
   if (index < 0) return;
   canvas.focus();
-  toggleMechanism(index);
+  interactWithMechanism(index);
 });
 
 canvas.addEventListener("pointermove", (event) => {
   const index = mechanismAtPointer(event);
-  canvas.style.cursor = index < 0 ? "default" : "pointer";
+  canvas.style.cursor = index < 0
+    ? "default"
+    : canInteractWith(mechanisms[index]) && !mechanisms[index].activated
+      ? "pointer"
+      : "not-allowed";
   if (index >= 0 && selectedMechanism !== index) {
     selectedMechanism = index;
     render();
@@ -653,24 +680,24 @@ canvas.addEventListener("keydown", (event) => {
     event.preventDefault();
     selectedMechanism = (selectedMechanism + 1) % mechanisms.length;
     render();
-    announce(`Selected ${mechanisms[selectedMechanism].label}. Press Enter or Space to toggle restoration.`);
+    announce(`Selected ${mechanisms[selectedMechanism].label}. ${mechanismStatus(mechanisms[selectedMechanism])}. Press Enter or Space to interact.`);
     return;
   }
   if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
     event.preventDefault();
     selectedMechanism = (selectedMechanism + mechanisms.length - 1) % mechanisms.length;
     render();
-    announce(`Selected ${mechanisms[selectedMechanism].label}. Press Enter or Space to toggle restoration.`);
+    announce(`Selected ${mechanisms[selectedMechanism].label}. ${mechanismStatus(mechanisms[selectedMechanism])}. Press Enter or Space to interact.`);
     return;
   }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
-    toggleMechanism(selectedMechanism);
+    interactWithMechanism(selectedMechanism);
     return;
   }
   if (["1", "2", "3"].includes(event.key)) {
     event.preventDefault();
-    toggleMechanism(Number(event.key) - 1);
+    interactWithMechanism(Number(event.key) - 1);
   }
 });
 
