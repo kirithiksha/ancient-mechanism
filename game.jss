@@ -186,8 +186,42 @@ function drawMechanismNode(mechanism, index) {
   context.fillText(mechanismStatus(mechanism), x, y + 49);
 }
 
-function drawBlockedPassage(x, y, width, height, label) {
+function drawBlockedPassage(x, y, width, height, label, unlocked) {
   roundedRect(x, y, width, height, 5, "#171b18", "#776848", 2);
+  const centerX = x + width / 2;
+  if (unlocked) {
+    const opening = context.createLinearGradient(centerX, y, centerX, y + height);
+    opening.addColorStop(0, "#9bb18b");
+    opening.addColorStop(0.35, "#4e7968");
+    opening.addColorStop(1, "#202b25");
+    context.beginPath();
+    context.moveTo(x + 20, y + height - 8);
+    context.lineTo(x + 20, y + 43);
+    context.arc(centerX, y + 43, 41, Math.PI, 0);
+    context.lineTo(x + width - 20, y + height - 8);
+    context.closePath();
+    context.fillStyle = opening;
+    context.fill();
+    context.strokeStyle = "#8cc59c";
+    context.lineWidth = 2;
+    context.stroke();
+
+    context.save();
+    context.shadowColor = "#8cc59c";
+    context.shadowBlur = 16;
+    line(centerX - 30, y + height - 9, centerX, y + 48, "#a6d9ac", 2);
+    line(centerX + 30, y + height - 9, centerX, y + 48, "#a6d9ac", 2);
+    context.restore();
+    line(x + 16, y + height - 8, x + width - 16, y + height - 8, "#d4bd7d", 3);
+    roundedRect(centerX - 42, y + height - 28, 84, 22, 4, "#1c2a22ee", "#79b38a", 1);
+    context.fillStyle = "#b8e4ba";
+    context.font = "bold 10px Arial";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("OPEN PATH", centerX, y + height - 17);
+    return;
+  }
+
   context.fillStyle = "#292a23";
   context.fillRect(x + 7, y + 7, width - 14, height - 14);
   context.save();
@@ -199,7 +233,6 @@ function drawBlockedPassage(x, y, width, height, label) {
     line(x + i + 5, y + height - 9, x + i + height + 5, y + 9, "#393a30", 3);
   }
   context.restore();
-  const centerX = x + width / 2;
   const lockY = y + 34;
   context.beginPath();
   context.arc(centerX, lockY, 8, Math.PI, 0);
@@ -221,6 +254,21 @@ function drawBlockedPassage(x, y, width, height, label) {
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(label, centerX, y + height - 17);
+}
+
+function drawRestoredRoute(points) {
+  context.save();
+  context.shadowColor = "#8bd4a3";
+  context.shadowBlur = 12;
+  context.beginPath();
+  context.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i += 1) {
+    context.lineTo(points[i][0], points[i][1]);
+  }
+  context.strokeStyle = "#8bd4a3";
+  context.lineWidth = 3;
+  context.stroke();
+  context.restore();
 }
 
 function drawHeader() {
@@ -321,8 +369,14 @@ function drawRoom() {
   drawPillar(244, 145);
   drawPillar(1018, 145);
   drawArch();
-  drawBlockedPassage(283, 277, 122, 102, "LOCKED");
-  drawBlockedPassage(875, 277, 122, 102, "LOCKED");
+  drawBlockedPassage(283, 277, 122, 102, "LOCKED", mechanisms[0].activated);
+  drawBlockedPassage(875, 277, 122, 102, "LOCKED", mechanisms[1].activated);
+  if (mechanisms[0].activated) {
+    drawRestoredRoute([[405, 350], [438, 350], [462, 362], [484, 373]]);
+  }
+  if (mechanisms[1].activated) {
+    drawRestoredRoute([[875, 350], [842, 350], [818, 362], [796, 373]]);
+  }
   drawMechanism();
   drawRoomDetails();
   mechanisms.forEach(drawMechanismNode);
@@ -532,17 +586,43 @@ function drawRoomDetails() {
   context.fillText("WEST PASSAGE", 344, 397);
   context.fillText("EAST PASSAGE", 936, 397);
 
-  context.strokeStyle = "#b89758";
-  context.lineWidth = 2;
-  context.beginPath();
-  context.arc(640, 585, 23, Math.PI, Math.PI * 2);
-  context.stroke();
-  context.beginPath();
-  context.arc(640, 585, 15, Math.PI, Math.PI * 2);
-  context.strokeStyle = "#786746";
-  context.stroke();
-  for (let i = 0; i < 7; i += 1) {
-    line(624 + i * 5, 584, 624 + i * 5, 590, "#c4a66a", 1);
+  const exitOpen = mechanisms[2].activated;
+  if (exitOpen) {
+    context.beginPath();
+    context.arc(640, 585, 24, Math.PI, Math.PI * 2);
+    context.closePath();
+    context.fillStyle = "#315342";
+    context.fill();
+    context.strokeStyle = "#8bd4a3";
+    context.lineWidth = 2;
+    context.stroke();
+    context.save();
+    context.shadowColor = "#8bd4a3";
+    context.shadowBlur = 14;
+    line(624, 585, 640, 565, "#c0e0a9", 2);
+    line(656, 585, 640, 565, "#c0e0a9", 2);
+    context.restore();
+    context.fillStyle = "#a9dfb1";
+    context.font = "bold 9px Arial";
+    context.textBaseline = "alphabetic";
+    context.fillText("EXIT OPEN", 640, 619);
+  } else {
+    context.strokeStyle = "#b89758";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(640, 585, 23, Math.PI, Math.PI * 2);
+    context.stroke();
+    context.beginPath();
+    context.arc(640, 585, 15, Math.PI, Math.PI * 2);
+    context.strokeStyle = "#786746";
+    context.stroke();
+    for (let i = 0; i < 7; i += 1) {
+      line(624 + i * 5, 584, 624 + i * 5, 590, "#c4a66a", 1);
+    }
+    context.fillStyle = "#a99c7e";
+    context.font = "bold 9px Arial";
+    context.textBaseline = "alphabetic";
+    context.fillText("FINAL SEAL", 640, 619);
   }
 }
 
@@ -593,9 +673,10 @@ function updateAccessibleLabel() {
   const details = mechanisms
     .map((mechanism) => `${mechanism.label}: ${mechanismStatus(mechanism).toLowerCase()}`)
     .join(". ");
+  const paths = `West Passage ${mechanisms[0].activated ? "open" : "locked"}. East Passage ${mechanisms[1].activated ? "open" : "locked"}. Final exit ${mechanisms[2].activated ? "open" : "sealed"}.`;
   canvas.setAttribute(
     "aria-label",
-    `Ancient Mechanism restoration puzzle. ${restored} of ${mechanisms.length} mechanisms restored. ${details}. Focus and use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
+    `Ancient Mechanism restoration puzzle. ${restored} of ${mechanisms.length} mechanisms restored. ${details}. ${paths} Focus and use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
   );
 }
 
@@ -626,7 +707,7 @@ function interactWithMechanism(index) {
   if (mechanism.type === "seal") {
     mechanism.activated = true;
     render();
-    announce("Release Seal restored. All three mechanisms are complete.");
+    announce("Release Seal restored. The final exit is open. All three mechanisms are complete.");
     return;
   }
 
@@ -637,7 +718,10 @@ function interactWithMechanism(index) {
   render();
   const restored = mechanisms.filter((item) => item.activated).length;
   if (mechanism.activated) {
-    announce(`${mechanism.label} aligned at mark ${mechanism.position + 1}. Restoration successful. ${restored} of ${mechanisms.length} mechanisms restored.`);
+    const unlockedArea = mechanism.type === "gear"
+      ? " West Passage unlocked."
+      : " East Passage unlocked.";
+    announce(`${mechanism.label} aligned at mark ${mechanism.position + 1}. Restoration successful.${unlockedArea} ${restored} of ${mechanisms.length} mechanisms restored.`);
   } else {
     announce(`${mechanism.label} moved to mark ${mechanism.position + 1} of 4. Align it to mark ${mechanism.target + 1}.`);
   }
