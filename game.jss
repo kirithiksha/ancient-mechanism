@@ -286,7 +286,7 @@ function drawHeader() {
   context.font = "bold 13px Arial";
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
-  context.fillText("THE SUNKEN CLOCKWORK", 38, 31);
+  context.fillText("LEVEL 01 · TRAINING CHAMBER", 38, 31);
   context.fillStyle = colors.text;
   context.font = "bold 26px Georgia";
   context.fillText("ANCIENT MECHANISM", 36, 64);
@@ -294,7 +294,7 @@ function drawHeader() {
   line(356, 22, 356, 69, "#554d3c", 1);
   drawStat(390, "LEVEL", "01", 92);
   drawStat(538, "SCORE", String(completed * 100).padStart(4, "0"), 118);
-  drawStat(714, "TIME", "04:32", 106);
+  drawStat(714, "TIME LIMIT", "NONE", 106);
 
   context.fillStyle = colors.muted;
   context.font = "bold 10px Arial";
@@ -633,6 +633,7 @@ function drawRoomDetails() {
 
 function drawFooter() {
   const { completed, remaining } = getRestorationProgress();
+  const trainingHint = getTrainingHint();
   context.fillStyle = "#141a16";
   context.fillRect(0, 631, W, 89);
   line(0, 631, W, 631, "#947b4e", 2);
@@ -651,13 +652,16 @@ function drawFooter() {
   context.font = "12px Georgia";
   context.fillText(`Restore gear, dial, seal: ${completed} complete · ${remaining} remaining.`, 88, 681);
 
-  line(535, 650, 535, 696, "#554d3c", 1);
+  line(535, 650, 535, 710, "#554d3c", 1);
   context.fillStyle = colors.gold;
   context.font = "bold 10px Arial";
-  context.fillText("NODE CONTROLS", 562, 660);
+  context.fillText("TRAINING GUIDE", 562, 660);
+  context.fillStyle = colors.text;
+  context.font = "10px Arial";
+  context.fillText(trainingHint, 562, 680);
   context.fillStyle = colors.muted;
-  context.font = "11px Arial";
-  context.fillText("Click / press 1-3: align, then release", 562, 683);
+  context.font = "9px Arial";
+  context.fillText("Arrows select · Enter/Space interact · no timer", 562, 698);
 
   roundedRect(1010, 652, 232, 39, 5, "#242a23", "#716141", 1);
   context.fillStyle = colors.paleGold;
@@ -667,6 +671,20 @@ function drawFooter() {
   context.fillStyle = colors.muted;
   context.font = "9px Arial";
   context.fillText("CHAMBER 01  ·  THE SUNKEN CLOCKWORK", 1126, 682);
+}
+
+function getTrainingHint() {
+  let trainingHint;
+  if (!mechanisms[0].activated) {
+    trainingHint = "NEXT: Turn Gear — press 1 or click node I to align target 3.";
+  } else if (!mechanisms[1].activated) {
+    trainingHint = "NEXT: Set Dial — press 2 or click node II to align target 3.";
+  } else if (!mechanisms[2].activated) {
+    trainingHint = "NEXT: Release Seal — press 3 or click node III to open the exit.";
+  } else {
+    trainingHint = "Complete: paths are open. Explore freely; no timer.";
+  }
+  return trainingHint;
 }
 
 function announce(message) {
@@ -679,9 +697,10 @@ function updateAccessibleLabel() {
     .map((mechanism) => `${mechanism.label}: ${mechanismStatus(mechanism).toLowerCase()}`)
     .join(". ");
   const paths = `West Passage ${mechanisms[0].activated ? "open" : "locked"}. East Passage ${mechanisms[1].activated ? "open" : "locked"}. Final exit ${mechanisms[2].activated ? "open" : "sealed"}.`;
+  const trainingHint = getTrainingHint();
   canvas.setAttribute(
     "aria-label",
-    `Ancient Mechanism restoration puzzle. ${completed} mechanisms completed, ${remaining} remaining. ${details}. ${paths} Focus and use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
+    `Ancient Mechanism level 1 training stage with no timer. ${completed} mechanisms completed, ${remaining} remaining. ${details}. ${paths} Training hint: ${trainingHint} Controls: use arrow keys to select a mechanism. Press Enter or Space to interact, or press 1, 2, or 3 to interact directly.`
   );
 }
 
@@ -711,6 +730,7 @@ function interactWithMechanism(index) {
 
   if (mechanism.type === "seal") {
     mechanism.activated = true;
+    selectedMechanism = index;
     render();
     const { completed, remaining } = getRestorationProgress();
     announce(`Release Seal restored. The final exit is open. ${completed} complete, ${remaining} remaining.`);
@@ -720,6 +740,8 @@ function interactWithMechanism(index) {
   mechanism.position = (mechanism.position + 1) % 4;
   if (mechanism.position === mechanism.target) {
     mechanism.activated = true;
+    const nextMechanism = mechanisms.findIndex((item) => !item.activated && canInteractWith(item));
+    if (nextMechanism >= 0) selectedMechanism = nextMechanism;
   }
   render();
   const { completed, remaining } = getRestorationProgress();
