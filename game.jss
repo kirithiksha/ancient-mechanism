@@ -17,11 +17,23 @@ const colors = {
 };
 
 const mechanisms = [
-  { id: "I", label: "TURN GEAR", x: 507, y: 360, activated: false },
-  { id: "II", label: "SET DIAL", x: 773, y: 360, activated: false },
-  { id: "III", label: "RELEASE SEAL", x: 640, y: 505, activated: false }
+  { id: "I", label: "TURN GEAR", type: "gear", x: 507, y: 360, position: 0, target: 2, activated: false },
+  { id: "II", label: "SET DIAL", type: "dial", x: 773, y: 360, position: 0, target: 2, activated: false },
+  { id: "III", label: "RELEASE SEAL", type: "seal", x: 640, y: 505, activated: false }
 ];
 let selectedMechanism = 0;
+
+function canInteractWith(mechanism) {
+  return mechanism.type !== "seal" || (mechanisms[0].activated && mechanisms[1].activated);
+}
+
+function mechanismStatus(mechanism) {
+  if (mechanism.activated) return "RESTORED";
+  if (mechanism.type === "seal") {
+    return canInteractWith(mechanism) ? "READY TO RELEASE" : "RESTORE GEAR + DIAL FIRST";
+  }
+  return `POSITION ${mechanism.position + 1}/4 · TARGET ${mechanism.target + 1}`;
+}
 
 function roundedRect(x, y, width, height, radius, fill, stroke, lineWidth) {
   context.beginPath();
@@ -46,9 +58,36 @@ function line(x1, y1, x2, y2, color, width) {
   context.stroke();
 }
 
-function drawGear(cx, cy, radius, teeth, color, centerColor) {
+function drawPositionMarker(cx, cy, radius, position, color, filled) {
+  const angle = -Math.PI / 2 + position * Math.PI / 2;
+  const x = cx + Math.cos(angle) * radius;
+  const y = cy + Math.sin(angle) * radius;
+  context.beginPath();
+  if (filled) {
+    context.arc(x, y, 5, 0, Math.PI * 2);
+    context.fillStyle = color;
+    context.fill();
+    context.strokeStyle = "#f3e8c9";
+    context.lineWidth = 1;
+    context.stroke();
+  } else {
+    context.moveTo(x, y - 5);
+    context.lineTo(x + 5, y);
+    context.lineTo(x, y + 5);
+    context.lineTo(x - 5, y);
+    context.closePath();
+    context.fillStyle = "#272a23";
+    context.fill();
+    context.strokeStyle = color;
+    context.lineWidth = 2;
+    context.stroke();
+  }
+}
+
+function drawGear(cx, cy, radius, teeth, color, centerColor, rotation, markerColor) {
   context.save();
   context.translate(cx, cy);
+  context.rotate(rotation || 0);
   context.beginPath();
   for (let i = 0; i < teeth * 4; i += 1) {
     const angle = (i / (teeth * 4)) * Math.PI * 2;
@@ -90,16 +129,22 @@ function drawGear(cx, cy, radius, teeth, color, centerColor) {
     );
   }
   context.beginPath();
-  context.arc(0, 0, radius * 0.13, 0, Math.PI * 2);
-  context.fillStyle = "#d8bd7c";
+  if (markerColor) {
+    context.arc(0, -radius * 0.67, radius * 0.09, 0, Math.PI * 2);
+    context.fillStyle = markerColor;
+  } else {
+    context.arc(0, 0, radius * 0.13, 0, Math.PI * 2);
+    context.fillStyle = "#d8bd7c";
+  }
   context.fill();
   context.restore();
 }
 
 function drawMechanismNode(mechanism, index) {
   const { x, y, id, label, activated } = mechanism;
-  const accent = activated ? "#86d9ad" : "#dfb965";
-  const darkAccent = activated ? "#274e3e" : "#55442a";
+  const available = canInteractWith(mechanism);
+  const accent = activated ? "#86d9ad" : available ? "#dfb965" : "#92866a";
+  const darkAccent = activated ? "#274e3e" : available ? "#55442a" : "#39372e";
 
   if (index === selectedMechanism) {
     context.beginPath();
@@ -115,6 +160,7 @@ function drawMechanismNode(mechanism, index) {
   context.beginPath();
   context.arc(x, y, 17, 0, Math.PI * 2);
   context.fillStyle = activated ? "#6ec596" : "#d8b15f";
+  if (!available) context.fillStyle = "#756b51";
   context.fill();
   context.restore();
 
@@ -122,10 +168,10 @@ function drawMechanismNode(mechanism, index) {
   context.arc(x, y, 17, 0, Math.PI * 2);
   context.fillStyle = darkAccent;
   context.fill();
-  context.strokeStyle = activated ? "#b9f1cd" : "#f5e4b7";
+  context.strokeStyle = activated ? "#b9f1cd" : available ? "#f5e4b7" : "#aaa083";
   context.lineWidth = 3;
   context.stroke();
-  context.fillStyle = activated ? "#eaffef" : "#f5e4b7";
+  context.fillStyle = activated ? "#eaffef" : available ? "#f5e4b7" : "#c2b89d";
   context.font = "bold 13px Georgia";
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -135,9 +181,9 @@ function drawMechanismNode(mechanism, index) {
   context.fillStyle = colors.text;
   context.font = "bold 10px Arial";
   context.fillText(label, x, y + 35);
-  context.fillStyle = activated ? "#9de0b5" : "#e0bc70";
+  context.fillStyle = activated ? "#9de0b5" : available ? "#e0bc70" : "#b3a98d";
   context.font = "bold 9px Arial";
-  context.fillText(activated ? "RESTORED" : "NEEDS RESTORE", x, y + 49);
+  context.fillText(mechanismStatus(mechanism), x, y + 49);
 }
 
 function drawBlockedPassage(x, y, width, height, label) {
@@ -433,10 +479,20 @@ function drawMechanism() {
   }
 
   drawGear(640, 354, 101, 16, "#947747", "#35372c");
-  drawGear(571, 294, 47, 12, "#77653f", "#34352c");
+  drawGear(
+    571,
+    294,
+    47,
+    12,
+    "#77653f",
+    "#34352c",
+    mechanisms[0].position * Math.PI / 2,
+    mechanisms[0].activated ? "#86d9ad" : "#dfb965"
+  );
   drawGear(709, 294, 47, 12, "#77653f", "#34352c");
   drawGear(571, 414, 47, 12, "#77653f", "#34352c");
   drawGear(709, 414, 47, 12, "#77653f", "#34352c");
+  drawPositionMarker(571, 294, 43, mechanisms[0].target, "#f1d58e", false);
 
   context.beginPath();
   context.arc(640, 354, 54, 0, Math.PI * 2);
@@ -457,6 +513,15 @@ function drawMechanism() {
   line(604, 354, 622, 354, "#e5c474", 2);
   line(658, 354, 676, 354, "#e5c474", 2);
   line(640, 376, 640, 394, "#e5c474", 2);
+  drawPositionMarker(640, 354, 44, mechanisms[1].target, "#f1d58e", false);
+  drawPositionMarker(
+    640,
+    354,
+    33,
+    mechanisms[1].position,
+    mechanisms[1].activated ? "#86d9ad" : "#dfb965",
+    true
+  );
 }
 
 function drawRoomDetails() {
