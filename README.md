@@ -10,9 +10,9 @@ The current playable copy is in `ancient-mechanism-main/`. From the repository r
 python -m http.server 4173 --directory ancient-mechanism-main
 ```
 
-Then open <http://localhost:4173>. The VS Code task **Serve Ancient Mechanism** also serves this nested folder.
+Then open <http://localhost:4173>. The VS Code task **Serve Ancient Mechanism** uses the same server command and targets this nested folder.
 
-No package installation or build step is required. The game can also be opened directly from its `index.html`, though a local server is recommended.
+Python 3 must be installed and available as `python` to use the command or VS Code task. The task currently contains a machine-specific absolute path; update it if the repository is moved. No package installation or build step is required. The game can also be opened directly from `ancient-mechanism-main/index.html` if Python is unavailable, though a local server is recommended.
 
 ## Controls
 
